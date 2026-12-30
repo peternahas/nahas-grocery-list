@@ -1,0 +1,9 @@
+# Files in the repo that Cloudflare should NOT serve publicly.
+.git
+.github
+.gitignore
+.assetsignore
+CLAUDE.md
+README.md
+firestore.rules
+wrangler.jsonc

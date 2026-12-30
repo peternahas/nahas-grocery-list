@@ -21,6 +21,13 @@ Cloudflare's bot keeps opening an "Add Cloudflare Workers configuration" branch 
 - Permission denied on load clears the saved key and shows the lock screen.
 - To rotate the key: new key in the rules, send a new link. Old phones will hit the lock screen. (Copy the old doc's data over first if needed.)
 
+## Installable app / offline
+- `manifest.webmanifest` + `icons/` make it installable (Add to Home Screen on iPhone, Install app on Android).
+- `sw.js` service worker: page is network-first (updates show on next open), icons/manifest/Firebase SDK cache-first. It never touches Firestore traffic. Bump `VERSION` in `sw.js` when the list of shell files changes.
+- Firestore uses `persistentLocalCache`, so the list opens and accepts taps with no signal; writes sync when back online. Sync status reads "Offline — showing saved list…" from cache.
+- iPhone home-screen apps have their own storage, separate from Safari, so the installed app asks for the family link once (lock screen says so in standalone mode).
+- Cloudflare serves the whole repo folder as static assets (`assets.directory: "."`). `.assetsignore` keeps CLAUDE.md, README, rules, .git etc. from being served. Add any new non-public file there.
+
 ## Data model (Firestore `grocery/<family key>`)
 - `checked`: `{ [itemId]: true|false }` — true means "needed / on the To Buy list"
 - `custom`: `[{ id, name, cat }]` — items added by the family via the Add box
@@ -47,7 +54,6 @@ IMPORTANT: renaming a catalog item changes its id and orphans its checked state.
 - Never put the family key in the repo, commit messages or code. Testing needs a throwaway key and a fake/stubbed Firestore, or the real key from Peter.
 
 ## Improvement ideas
-- PWA: manifest + service worker so it installs on phone home screens and works offline.
 - Move the catalog to its own `catalog.js` / JSON so editing items does not touch app logic.
 - Quantities / notes per item, and a "bought" state so shopping in-store does not remove items from To Buy until done.
 - Aisle ordering per store; sort To Buy by store layout.

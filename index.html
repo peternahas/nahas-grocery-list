@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
 <title>Nahas Family Grocery List</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#2f6b45">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root{ color-scheme: light; }
   *{box-sizing:border-box;}
@@ -165,7 +173,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp,
   arrayUnion, arrayRemove, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -208,7 +216,11 @@ let db, docRef;
 const familyKey = readKey();
 if (!NOT_CONFIGURED) {
   const app = initializeApp(firebaseConfig);
-  db = getFirestore(app);
+  // Keep a copy of the list on the phone so it opens (and accepts taps) with
+  // no signal; changes made offline sync up automatically when back online.
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+  });
   if (familyKey) docRef = doc(db, "grocery", familyKey);
 }
 
@@ -598,7 +610,9 @@ function setSync(state, text){
   label.textContent = text;
 }
 
+const IS_APP = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function showLock(msg){
+  if(!msg && IS_APP) msg = "One-time setup: copy the family link from your messages and paste it here.";
   document.getElementById('lockScreen').style.display = 'flex';
   document.querySelector('.wrap').style.display = 'none';
   document.querySelector('footer').style.display = 'none';
@@ -640,13 +654,11 @@ async function init(){
     if(e.code === "permission-denied"){
       localStorage.removeItem(KEY_STORE);
       showLock("That code didn't work. Check the family link and try again.");
-    } else {
-      setSync('error', 'Connection problem — retrying...');
-      setTimeout(init, 4000);
+      return;
     }
-    return;
+    // Offline (or a blip): carry on with the copy saved on this phone.
   }
-  if(!snap.exists()){
+  if(snap && !snap.exists()){
     let start = {checked:{}, custom:[], collapsed:{}};
     try{
       const old = await getDoc(doc(db, "grocery", "shared"));
@@ -659,12 +671,13 @@ async function init(){
   }
 
   // Live listener — fires instantly whenever either of you changes anything
-  onSnapshot(docRef, (snap)=>{
+  onSnapshot(docRef, {includeMetadataChanges: true}, (snap)=>{
     if(snap.exists()){
       remote = snap.data();
       render();
-      setSync('live', 'Synced live');
     }
+    if(!snap.metadata.fromCache) setSync('live', 'Synced live');
+    else setSync('', snap.exists() ? 'Offline — showing saved list, changes will sync' : 'Offline — waiting for connection…');
   }, (err)=>{
     console.error(err);
     setSync('error', 'Connection lost — retrying...');
@@ -718,6 +731,10 @@ document.getElementById('expandAllBtn').addEventListener('click', ()=>{
 });
 
 init();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>navigator.serviceWorker.register('/sw.js').catch(e=>console.warn('SW failed', e)));
+}
 </script>
 </body>
 </html>
