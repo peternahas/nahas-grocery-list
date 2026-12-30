@@ -82,7 +82,27 @@
   .item:active{background:#f5f1e6;}
   .item.checked{background:#eef6ef;}
   .item input[type=checkbox]{width:20px; height:20px; accent-color:#2f6b45; flex:none;}
-  .item .name{flex:1; font-size:.93rem;}
+  .item .name{flex:1; font-size:.93rem; min-width:0;}
+  .item .qty{display:inline-block; margin-left:6px; padding:0 6px; border-radius:6px;
+    background:#2f6b45; color:#fff; font-size:.72rem; font-weight:700; vertical-align:1px;}
+  .item .note{display:block; font-size:.76rem; color:#8a8172; font-style:italic; margin-top:1px;
+    overflow-wrap:anywhere;}
+  .item.bought .name{text-decoration:line-through; color:#a39c8b;}
+  .item.bought .qty{background:#a39c8b;}
+  .item.bought{opacity:.75;}
+  .edit{border:1px solid #ddd6c9; background:#fff; color:#5b5346; border-radius:8px; font-size:.85rem;
+    cursor:pointer; flex:none; padding:3px 8px; line-height:1.2;}
+  .edit.has{border-color:#2f6b45; color:#2f6b45;}
+  .editor{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 8px 10px 38px;
+    margin-top:-4px; background:#f5f1e6; border-radius:0 0 8px 8px;}
+  .stepper{display:flex; align-items:center; border:1px solid #ddd6c9; border-radius:10px; background:#fff; overflow:hidden;}
+  .stepper button{border:none; background:none; width:36px; height:34px; font-size:1.1rem; cursor:pointer; color:#2f6b45;}
+  .stepper span{min-width:26px; text-align:center; font-weight:700;}
+  .editor input{flex:1 1 140px; min-width:0; padding:8px 10px; border-radius:10px; border:1px solid #ddd6c9; font-size:16px;}
+  .editor .done{border:none; background:#2f6b45; color:#fff; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer;}
+  .cart-bar{display:flex; align-items:center; justify-content:space-between; gap:10px; flex:1 1 100%;
+    background:#e4f0e6; border:1px solid #cfe3d3; border-radius:10px; padding:7px 8px 7px 12px; font-size:.85rem; font-weight:600; color:#2f6b45;}
+  .cart-bar button{border:none; background:#2f6b45; color:#fff; border-radius:8px; padding:7px 12px; font-weight:700; font-size:.82rem; cursor:pointer;}
   .badge{font-size:.68rem; padding:2px 7px; border-radius:20px; font-weight:700; flex:none;}
   .badge.G{background:#e4f0e6; color:#2f6b45;}
   .badge.S{background:#eef0fb; color:#3a4bb0;}
@@ -136,7 +156,7 @@
 
   <header>
     <h1>🛒 Nahas Family Grocery List</h1>
-    <p>Check an item when you need it — it also shows up in your To Buy list. Uncheck it to take it off To Buy (it stays here).</p>
+    <p>Check an item when you need it — it shows up in To Buy. Tap ✎ to add a quantity or note. In the store, tick items in To Buy as they go in the cart.</p>
     <div class="sync-status"><span class="dot" id="syncDot"></span><span id="syncText">Connecting…</span></div>
     <div class="tobuy-count" id="tobuyCount">🛒 0 items to buy</div>
   </header>
@@ -153,6 +173,10 @@
       <button data-tobuystore="ALL" class="active">All stores</button>
       <button data-tobuystore="G">Costco only</button>
       <button data-tobuystore="S">Superstore only</button>
+    </div>
+    <div class="cart-bar" id="cartBar" style="display:none;">
+      <span id="cartText"></span>
+      <button id="doneShoppingBtn">Done shopping</button>
     </div>
     <div class="add-row">
       <input id="newItemName" type="text" placeholder="Add an item...">
@@ -473,7 +497,29 @@ const DATA = [
 
 function slug(name){ return name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,''); }
 
-let remote = { checked:{}, custom:[], collapsed:{} };
+let remote = { checked:{}, custom:[], collapsed:{}, qty:{}, notes:{}, bought:{} };
+let editingId = null;   // item whose qty/note editor is open
+let noteDraft = null;   // unsaved note text, kept across live re-renders
+
+const esc = t => String(t).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const qtyOf = id => Math.max(1, parseInt((remote.qty||{})[id], 10) || 1);
+const noteOf = id => ((remote.notes||{})[id] || "");
+const isBought = id => !!(remote.bought||{})[id];
+
+// One scoped write with several dotted field paths (still never rebuilds a map).
+function writeMany(fields){ return writeField(fields); }
+
+// Taking an item off the list also clears its cart state and quantity.
+// Notes are kept: they're usually lasting preferences ("the organic one").
+function unneed(id){
+  writeMany({[`checked.${id}`]: false, [`bought.${id}`]: deleteField(), [`qty.${id}`]: deleteField()});
+}
+
+function saveNote(id, text){
+  const t = (text||"").trim().slice(0, 140);
+  if(t === noteOf(id)) return;
+  writeDeep(`notes.${id}`, t ? t : deleteField());
+}
 let activeStore = "ALL";
 let toBuyStoreFilter = "ALL";
 let searchTerm = "";
@@ -499,6 +545,28 @@ function badgeInfo(store){
   return [null,null];
 }
 
+function buildEditor(it, qty, note){
+  const ed = document.createElement('div');
+  ed.className = "editor";
+  ed.innerHTML = `
+    <div class="stepper">
+      <button class="minus" aria-label="Less">−</button><span>${qty}</span><button class="plus" aria-label="More">+</button>
+    </div>
+    <input type="text" maxlength="140" placeholder="Note (brand, size, “the organic one”…)" value="${esc(noteDraft ?? note)}">
+    <button class="done">Done</button>`;
+  const setQty = n => writeDeep(`qty.${it.id}`, n<=1 ? deleteField() : n);
+  ed.querySelector('.minus').addEventListener('click', ()=>setQty(qty-1));
+  ed.querySelector('.plus').addEventListener('click', ()=>setQty(Math.min(99, qty+1)));
+  const input = ed.querySelector('input');
+  input.addEventListener('input', ()=>{ noteDraft = input.value; });
+  const finish = ()=>{ saveNote(it.id, input.value); editingId=null; noteDraft=null; render(); };
+  input.addEventListener('keydown', e=>{ if(e.key==="Enter"){ e.preventDefault(); finish(); } });
+  ed.querySelector('.done').addEventListener('click', finish);
+  // A live update from the other phone re-draws the list; put the cursor back.
+  if(noteDraft !== null) requestAnimationFrame(()=>{ input.focus(); input.setSelectionRange(input.value.length, input.value.length); });
+  return ed;
+}
+
 function render(){
   const container = document.getElementById('listContainer');
   container.innerHTML = "";
@@ -506,9 +574,16 @@ function render(){
   const term = searchTerm.trim().toLowerCase();
   const toBuyMode = activeStore === "tobuy";
 
-  let totalToBuy = 0;
-  items.forEach(it=>{ if(remote.checked[it.id]) totalToBuy++; });
-  document.getElementById('tobuyCount').textContent = `🛒 ${totalToBuy} item${totalToBuy===1?"":"s"} to buy`;
+  let totalToBuy = 0, totalInCart = 0;
+  items.forEach(it=>{
+    if(!remote.checked[it.id]) return;
+    if(isBought(it.id)) totalInCart++; else totalToBuy++;
+  });
+  document.getElementById('tobuyCount').textContent =
+    `🛒 ${totalToBuy} item${totalToBuy===1?"":"s"} to buy` + (totalInCart ? ` · ✅ ${totalInCart} in cart` : "");
+  const cartBar = document.getElementById('cartBar');
+  cartBar.style.display = (toBuyMode && totalInCart) ? "flex" : "none";
+  document.getElementById('cartText').textContent = `✅ ${totalInCart} in the cart`;
 
   let anyRendered = false;
 
@@ -543,29 +618,55 @@ function render(){
 
     const body = document.createElement('div');
     body.className = "cat-body";
-    catItems.sort((a,b)=>a.name.localeCompare(b.name)).forEach(it=>{
+    // While shopping, items already in the cart sink to the bottom of their aisle.
+    catItems.sort((a,b)=> toBuyMode && (isBought(a.id)!==isBought(b.id))
+      ? (isBought(a.id) ? 1 : -1)
+      : a.name.localeCompare(b.name));
+    catItems.forEach(it=>{
       const checked = !!remote.checked[it.id];
+      const bought = checked && isBought(it.id);
+      const qty = qtyOf(it.id), note = noteOf(it.id);
       const row = document.createElement('div');
-      row.className = "item" + (checked && !toBuyMode ? " checked" : "");
+      row.className = "item" + (checked && !toBuyMode ? " checked" : "") + (bought ? " bought" : "");
       const [badge, badgeLabel] = badgeInfo(it.store);
+      // In To Buy the box means "in the cart"; everywhere else it means "we need this".
+      const boxOn = toBuyMode ? bought : checked;
       row.innerHTML = `
-        <input type="checkbox" ${checked?"checked":""}>
-        <span class="name">${it.name}</span>
+        <input type="checkbox" ${boxOn?"checked":""} aria-label="${toBuyMode?"In cart":"Need"}">
+        <span class="name">${esc(it.name)}${checked && qty>1?`<span class="qty">×${qty}</span>`:""}${checked && note?`<span class="note">${esc(note)}</span>`:""}</span>
         ${badge?`<span class="badge ${badge}">${badgeLabel}</span>`:""}
+        ${checked?`<button class="edit${(qty>1||note)?" has":""}" title="Quantity & note" aria-label="Quantity and note">✎</button>`:""}
         ${it.custom?`<button class="del" title="Remove">✕</button>`:""}
       `;
       row.querySelector('input').addEventListener('change', (e)=>{
-        writeDeep(`checked.${it.id}`, e.target.checked);
+        if(toBuyMode) writeDeep(`bought.${it.id}`, e.target.checked ? true : deleteField());
+        else if(e.target.checked) writeDeep(`checked.${it.id}`, true);
+        else { if(editingId===it.id){ editingId=null; noteDraft=null; } unneed(it.id); }
       });
+      if(checked){
+        row.querySelector('.edit').addEventListener('click', ()=>{
+          if(editingId===it.id){ saveNote(it.id, noteDraft ?? note); editingId=null; noteDraft=null; }
+          else {
+            if(editingId) saveNote(editingId, noteDraft ?? noteOf(editingId));
+            editingId=it.id; noteDraft=null;
+          }
+          render();
+        });
+      }
       if(it.custom){
         row.querySelector('.del').addEventListener('click', ()=>{
           writeField({ custom: arrayRemove({id: it.id, name: it.name, cat: it.cat}) });
-          writeDeep(`checked.${it.id}`, deleteField());
+          writeMany({[`checked.${it.id}`]: deleteField(), [`bought.${it.id}`]: deleteField(),
+                     [`qty.${it.id}`]: deleteField(), [`notes.${it.id}`]: deleteField()});
         });
       }
       body.appendChild(row);
+      if(checked && editingId===it.id) body.appendChild(buildEditor(it, qty, note));
     });
-    head.querySelector('.count').textContent = `${catItems.length} item${catItems.length===1?"":"s"}`;
+    const left = catItems.filter(it=>!isBought(it.id)).length;
+    head.querySelector('.count').textContent = toBuyMode && left!==catItems.length
+      ? `${left} of ${catItems.length} left`
+      : `${catItems.length} item${catItems.length===1?"":"s"}`;
     catDiv.appendChild(body);
     container.appendChild(catDiv);
   });
@@ -673,7 +774,7 @@ async function init(){
   // Live listener — fires instantly whenever either of you changes anything
   onSnapshot(docRef, {includeMetadataChanges: true}, (snap)=>{
     if(snap.exists()){
-      remote = snap.data();
+      remote = {checked:{}, custom:[], collapsed:{}, qty:{}, notes:{}, bought:{}, ...snap.data()};
       render();
     }
     if(!snap.metadata.fromCache) setSync('live', 'Synced live');
@@ -718,10 +819,18 @@ document.getElementById('addBtn').addEventListener('click', ()=>{
 });
 document.getElementById('newItemName').addEventListener('keydown', (e)=>{ if(e.key==="Enter") document.getElementById('addBtn').click(); });
 document.getElementById('resetChecksBtn').addEventListener('click', ()=>{
-  if(confirm("Clear your whole To Buy list? (Nothing will be marked as needed anymore.)")) writeField({checked:{}});
+  if(confirm("Clear your whole To Buy list? (Nothing will be marked as needed anymore.)")) writeField({checked:{}, bought:{}, qty:{}});
 });
 document.getElementById('clearCustomBtn').addEventListener('click', ()=>{
   if(confirm("Remove all items you've manually added? (Built-in list is unaffected)")) writeField({custom:[]});
+});
+document.getElementById('doneShoppingBtn').addEventListener('click', ()=>{
+  const ids = Object.keys(remote.bought||{}).filter(id=>remote.bought[id]);
+  if(!ids.length) return;
+  if(!confirm(`Done shopping? This takes the ${ids.length} item${ids.length===1?"":"s"} in your cart off the list.`)) return;
+  const fields = {};
+  ids.forEach(id=>{ fields[`checked.${id}`]=false; fields[`bought.${id}`]=deleteField(); fields[`qty.${id}`]=deleteField(); });
+  writeMany(fields);
 });
 document.getElementById('expandAllBtn').addEventListener('click', ()=>{
   const shouldCollapse = document.querySelectorAll('.cat.collapsed').length === 0;

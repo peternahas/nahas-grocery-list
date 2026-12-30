@@ -32,6 +32,9 @@ Cloudflare's bot keeps opening an "Add Cloudflare Workers configuration" branch 
 - `checked`: `{ [itemId]: true|false }` — true means "needed / on the To Buy list"
 - `custom`: `[{ id, name, cat }]` — items added by the family via the Add box
 - `collapsed`: `{ [categoryId]: bool }` — category collapse state, synced across devices
+- `qty`: `{ [itemId]: number }` — only stored when > 1
+- `notes`: `{ [itemId]: string }` — max 140 chars; kept when the item comes off the list (lasting preferences)
+- `bought`: `{ [itemId]: true }` — "in the cart" while shopping; only meaningful when `checked` is true
 
 Item id = `slug(name)` (lowercase, non-alphanumerics to `_`). Custom item ids are `slug(name)_<timestamp base36>`.
 
@@ -41,21 +44,23 @@ IMPORTANT: renaming a catalog item changes its id and orphans its checked state.
 `DATA` array in `index.html`: `[name, categoryId, store]`, store is `G` (Costco), `S` (Superstore), `B` (Both). Currently 224 items across the categories in `CATS`. The catalog is code, not stored in Firestore.
 
 ## Behavior (current, intentional)
-- Checkbox = "we need this". Checked items stay visible in All / Costco / Superstore tabs (light green highlight) AND appear in the To Buy tab. Unchecking removes from To Buy, item stays in the main list.
-- To Buy tab: sub-filter (All stores / Costco only / Superstore only; Both items show in either), compact always-expanded category headers for use in-store.
+- In All / Costco / Superstore, checkbox = "we need this". Checked items stay visible (light green highlight) AND appear in To Buy. Unchecking there takes it off the list and clears its `bought` and `qty` (notes stay).
+- In To Buy, checkbox = "in the cart" (`bought`). Bought items are struck through and sink to the bottom of their category; nothing leaves To Buy until "Done shopping", which sets `checked` false and clears `bought`/`qty` for every bought item.
+- ✎ on any needed item opens an inline editor: qty stepper and a note. The open editor and an unsaved note draft survive live re-renders from the other phone.
+- To Buy tab: sub-filter (All stores / Costco only / Superstore only; Both items show in either), compact always-expanded category headers for use in-store, "x of y left" counts, and a cart bar with Done shopping.
 - Newly added custom items default to checked (land in To Buy immediately).
 - Store tab labeled "Costco" internally uses code `G`.
 - Mobile: add-row wraps (name on its own line, category + Add below).
 
 ## Gotchas
-- ALWAYS write with scoped updates (`writeDeep("checked.<id>", value)`, `arrayUnion`/`arrayRemove` for `custom`). Never rebuild the whole `checked` map from local state — quick taps or two devices at once will overwrite each other (this bug happened and was fixed).
+- ALWAYS write with scoped updates (`writeDeep("checked.<id>", value)`, `writeMany({"a.<id>":…, "b.<id>":…})` for several at once, `arrayUnion`/`arrayRemove` for `custom`). Use `deleteField()` to clear entries. Never rebuild the whole `checked` map from local state — quick taps or two devices at once will overwrite each other (this bug happened and was fixed).
 - The Firestore doc holds the family's REAL current list. Do not wipe or bulk-reset it while testing. Use throwaway items and undo them.
-- "Clear list" and "Remove added items" buttons use `confirm()`, which blocks browser automation.
+- "Clear list", "Remove added items" and "Done shopping" use `confirm()`, which blocks browser automation.
+- Escape user text (`esc()`) before putting it into innerHTML; names and notes come from the family.
 - Never put the family key in the repo, commit messages or code. Testing needs a throwaway key and a fake/stubbed Firestore, or the real key from Peter.
 
 ## Improvement ideas
 - Move the catalog to its own `catalog.js` / JSON so editing items does not touch app logic.
-- Quantities / notes per item, and a "bought" state so shopping in-store does not remove items from To Buy until done.
 - Aisle ordering per store; sort To Buy by store layout.
 - Swipe or tap-row-to-check for bigger mobile tap targets.
 
