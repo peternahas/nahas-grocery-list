@@ -5,23 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
 <title>Nahas Family Grocery List</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#2f6b45">
+<meta name="theme-color" content="#f7f5f0" id="themeColor">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Groceries">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+  // Apply the saved theme before first paint so there's no flash.
+  (function(){ var t = localStorage.getItem("ngl_theme"); if(t==="light"||t==="dark") document.documentElement.dataset.theme = t; })();
+</script>
 <style>
-  :root{ color-scheme: light; }
+  /* ---------- Colours: light by default, dark follows the phone (or the ⋯ menu override) ---------- */
+  :root{
+    color-scheme: light;
+    --bg:#f7f5f0; --text:#2b2620; --card:#fff; --card-head:#fbf8ef; --border:#ddd6c9; --border-soft:#eee7d8;
+    --muted:#8a8172; --muted2:#a39c8b; --soft-text:#5b5346; --hover:#f5f1e6; --input:#fff;
+    --accent:#2f6b45; --accent-2:#3a6b4a; --on-accent:#fff; --accent-soft:#e4f0e6; --accent-line:#cfe3d3; --checked:#eef6ef;
+    --head-a:#2f6b45; --head-b:#4a8a5c;
+    --g-bg:#e4f0e6; --g-fg:#2f6b45; --s-bg:#eef0fb; --s-fg:#3a4bb0; --b-bg:#fbeede; --b-fg:#a8641b;
+    --danger:#c0453a; --shadow:rgba(0,0,0,.06); --overlay:rgba(20,18,14,.45);
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#121512; --text:#e9e6df; --card:#1b1f1c; --card-head:#212622; --border:#353c36; --border-soft:#2a302b;
+    --muted:#a59e90; --muted2:#7f796e; --soft-text:#cfc8bb; --hover:#252a26; --input:#171a17;
+    --accent:#3f8a5a; --accent-2:#3f8a5a; --on-accent:#fff; --accent-soft:#1f3326; --accent-line:#2f4a37; --checked:#1c2c21;
+    --head-a:#21482f; --head-b:#2f6342;
+    --g-bg:#1f3326; --g-fg:#8fd0a5; --s-bg:#23283f; --s-fg:#aab5f5; --b-bg:#3a2c1c; --b-fg:#f0b977;
+    --danger:#ef7a6f; --shadow:rgba(0,0,0,.35); --overlay:rgba(0,0,0,.6);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --bg:#121512; --text:#e9e6df; --card:#1b1f1c; --card-head:#212622; --border:#353c36; --border-soft:#2a302b;
+      --muted:#a59e90; --muted2:#7f796e; --soft-text:#cfc8bb; --hover:#252a26; --input:#171a17;
+      --accent:#3f8a5a; --accent-2:#3f8a5a; --on-accent:#fff; --accent-soft:#1f3326; --accent-line:#2f4a37; --checked:#1c2c21;
+      --head-a:#21482f; --head-b:#2f6342;
+      --g-bg:#1f3326; --g-fg:#8fd0a5; --s-bg:#23283f; --s-fg:#aab5f5; --b-bg:#3a2c1c; --b-fg:#f0b977;
+      --danger:#ef7a6f; --shadow:rgba(0,0,0,.35); --overlay:rgba(0,0,0,.6);
+    }
+  }
+
   *{box-sizing:border-box;}
   body{
     margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    background:#f7f5f0; color:#2b2620;
+    background:var(--bg); color:var(--text);
   }
-  .wrap{max-width:760px;margin:0 auto;padding:14px 14px 90px;}
+  input, select, textarea, button{color:inherit; font-family:inherit;}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 14px 96px;}
   header{
-    background:linear-gradient(135deg,#2f6b45,#4a8a5c);
+    background:linear-gradient(135deg,var(--head-a),var(--head-b));
     color:#fff; border-radius:16px; padding:16px 18px; margin-bottom:14px;
     box-shadow:0 4px 14px rgba(0,0,0,.12);
   }
@@ -32,108 +67,163 @@
   .dot.live{background:#7ee787;}
   .dot.error{background:#ff6b6b;}
   .tobuy-count{margin-top:10px; font-size:.95rem; font-weight:700;}
+
   .controls{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
-  .search{flex:1 1 100%;}
+  .search{flex:1 1 100%; position:relative;}
   .search input{
-    width:100%; padding:10px 12px; border-radius:10px; border:1px solid #ddd6c9;
-    font-size:.95rem; background:#fff;
+    width:100%; padding:10px 36px 10px 12px; border-radius:10px; border:1px solid var(--border);
+    font-size:16px; background:var(--input);
   }
-  .store-tabs{display:flex; gap:6px; flex:1 1 100%;}
+  .search .clear{position:absolute; right:4px; top:50%; transform:translateY(-50%); border:none; background:none;
+    font-size:1rem; color:var(--muted); width:32px; height:32px; cursor:pointer; display:none;}
+  .search.has-text .clear{display:block;}
+  .store-tabs{display:flex; gap:5px; flex:1 1 100%;}
   .store-tabs button{
-    flex:1; padding:8px 6px; border-radius:10px; border:1px solid #ddd6c9; background:#fff;
-    font-size:.82rem; font-weight:600; color:#5b5346; cursor:pointer;
+    flex:1; padding:8px 3px; border-radius:10px; border:1px solid var(--border); background:var(--card);
+    font-size:.78rem; font-weight:600; color:var(--soft-text); cursor:pointer; white-space:nowrap;
   }
-  .store-tabs button.active{background:#2f6b45; color:#fff; border-color:#2f6b45;}
+  .store-tabs button.active{background:var(--accent); color:var(--on-accent); border-color:var(--accent);}
   .sub-tabs{margin-top:-2px;}
-  .sub-tabs button{font-size:.76rem; padding:6px 6px; background:#f7f5f0;}
-  .sub-tabs button.active{background:#3a6b4a; border-color:#3a6b4a;}
-  .add-row{display:flex; flex-wrap:wrap; gap:6px; flex:1 1 100%;}
-  .add-row input{flex:1 1 100%; min-width:0; padding:9px 12px; border-radius:10px; border:1px solid #ddd6c9; font-size:.9rem;}
-  .add-row select{
-    flex:1 1 auto; min-width:0; max-width:100%; padding:9px 8px; border-radius:10px;
-    border:1px solid #ddd6c9; font-size:.85rem; background:#fff;
-    text-overflow:ellipsis; white-space:nowrap; overflow:hidden;
-  }
-  .add-row button{
-    flex:0 0 auto; padding:9px 16px; border-radius:10px; border:none; background:#2f6b45; color:#fff;
-    font-weight:700; font-size:.9rem; cursor:pointer;
-  }
+  .sub-tabs button{font-size:.76rem; padding:6px 6px; background:var(--bg);}
+  .sub-tabs button.active{background:var(--accent-2); border-color:var(--accent-2);}
+
   .cat{
-    background:#fff; border-radius:14px; margin-bottom:10px; overflow:hidden;
-    box-shadow:0 1px 4px rgba(0,0,0,.06); border:1px solid #eee7d8;
+    background:var(--card); border-radius:14px; margin-bottom:10px; overflow:hidden;
+    box-shadow:0 1px 4px var(--shadow); border:1px solid var(--border-soft);
   }
-  .cat.tobuy{ border:2px solid #2f6b45; margin-bottom:6px; }
+  .cat.tobuy{ border:2px solid var(--accent); margin-bottom:6px; }
   .cat-head{
     display:flex; align-items:center; justify-content:space-between; padding:11px 14px;
-    cursor:pointer; user-select:none; background:#fbf8ef;
+    cursor:pointer; user-select:none; background:var(--card-head);
   }
-  .cat.tobuy .cat-head{ background:#e4f0e6; padding:6px 12px; cursor:default; }
+  .cat.tobuy .cat-head{ background:var(--accent-soft); padding:6px 12px; cursor:default; }
   .cat.tobuy .cat-head .left{ font-size:.78rem; gap:6px; }
   .cat.tobuy .cat-head .count{ font-size:.68rem; }
   .cat.tobuy .chev{ display:none; }
   .cat.tobuy .item{ padding:7px 8px; }
   .cat-head .left{display:flex; align-items:center; gap:8px; font-weight:700; font-size:.95rem;}
-  .cat-head .count{font-size:.78rem; color:#8a8172; font-weight:600;}
+  .cat-head .count{font-size:.78rem; color:var(--muted); font-weight:600;}
   .cat-body{padding:2px 8px 8px; display:flex; flex-direction:column;}
   .cat.collapsed .cat-body{display:none;}
-  .chev{transition:transform .2s; font-size:.75rem; color:#8a8172;}
+  .chev{transition:transform .2s; font-size:.75rem; color:var(--muted);}
   .cat.collapsed .chev{transform:rotate(-90deg);}
-  .item{display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:8px;}
-  .item:active{background:#f5f1e6;}
-  .item.checked{background:#eef6ef;}
-  .item input[type=checkbox]{width:20px; height:20px; accent-color:#2f6b45; flex:none;}
+
+  .item{display:flex; align-items:center; gap:10px; padding:10px 8px; border-radius:8px; cursor:pointer;
+    user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;}
+  .item:active{background:var(--hover);}
+  .item.checked{background:var(--checked);}
+  .item input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent); flex:none; margin:0;}
   .item .name{flex:1; font-size:.93rem; min-width:0;}
-  .item .qty{display:inline-block; margin-left:6px; padding:0 6px; border-radius:6px;
-    background:#2f6b45; color:#fff; font-size:.72rem; font-weight:700; vertical-align:1px;}
-  .item .note{display:block; font-size:.76rem; color:#8a8172; font-style:italic; margin-top:1px;
-    overflow-wrap:anywhere;}
-  .item.bought .name{text-decoration:line-through; color:#a39c8b;}
-  .item.bought .qty{background:#a39c8b;}
+  .qty{display:inline-block; margin-left:6px; padding:0 6px; border-radius:6px;
+    background:var(--accent); color:var(--on-accent); font-size:.72rem; font-weight:700; vertical-align:1px;}
+  .item .note{display:block; font-size:.76rem; color:var(--muted); font-style:italic; margin-top:1px; overflow-wrap:anywhere;}
+  .item.bought .name{text-decoration:line-through; color:var(--muted2);}
+  .item.bought .qty{background:var(--muted2);}
   .item.bought{opacity:.75;}
-  .edit{border:1px solid #ddd6c9; background:#fff; color:#5b5346; border-radius:8px; font-size:.85rem;
-    cursor:pointer; flex:none; padding:3px 8px; line-height:1.2;}
-  .edit.has{border-color:#2f6b45; color:#2f6b45;}
-  .editor{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 8px 10px 38px;
-    margin-top:-4px; background:#f5f1e6; border-radius:0 0 8px 8px;}
-  .stepper{display:flex; align-items:center; border:1px solid #ddd6c9; border-radius:10px; background:#fff; overflow:hidden;}
-  .stepper button{border:none; background:none; width:36px; height:34px; font-size:1.1rem; cursor:pointer; color:#2f6b45;}
-  .stepper span{min-width:26px; text-align:center; font-weight:700;}
-  .editor input{flex:1 1 140px; min-width:0; padding:8px 10px; border-radius:10px; border:1px solid #ddd6c9; font-size:16px;}
-  .editor .done{border:none; background:#2f6b45; color:#fff; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer;}
-  .cart-bar{display:flex; align-items:center; justify-content:space-between; gap:10px; flex:1 1 100%;
-    background:#e4f0e6; border:1px solid #cfe3d3; border-radius:10px; padding:7px 8px 7px 12px; font-size:.85rem; font-weight:600; color:#2f6b45;}
-  .cart-bar button{border:none; background:#2f6b45; color:#fff; border-radius:8px; padding:7px 12px; font-weight:700; font-size:.82rem; cursor:pointer;}
   .badge{font-size:.68rem; padding:2px 7px; border-radius:20px; font-weight:700; flex:none;}
-  .badge.G{background:#e4f0e6; color:#2f6b45;}
-  .badge.S{background:#eef0fb; color:#3a4bb0;}
-  .badge.B{background:#fbeede; color:#a8641b;}
-  .del{border:none; background:none; color:#c0453a; font-size:1rem; cursor:pointer; flex:none; padding:2px 4px;}
-  .empty-msg{text-align:center; color:#a39c8b; padding:30px 10px; font-size:.9rem;}
+  .badge.G{background:var(--g-bg); color:var(--g-fg);}
+  .badge.S{background:var(--s-bg); color:var(--s-fg);}
+  .badge.B{background:var(--b-bg); color:var(--b-fg);}
+  .edit{border:1px solid var(--border); background:var(--card); color:var(--soft-text); border-radius:8px; font-size:.85rem;
+    cursor:pointer; flex:none; padding:4px 9px; line-height:1.2;}
+  .edit.has{border-color:var(--accent); color:var(--accent);}
+  :root[data-theme="dark"] .edit.has{color:var(--g-fg);}
+  .del{border:none; background:none; color:var(--danger); font-size:1rem; cursor:pointer; flex:none; padding:2px 4px;}
+
+  .editor{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 8px 10px 40px;
+    margin-top:-4px; background:var(--hover); border-radius:0 0 8px 8px;}
+  .stepper{display:flex; align-items:center; border:1px solid var(--border); border-radius:10px; background:var(--card); overflow:hidden;}
+  .stepper button{border:none; background:none; width:36px; height:34px; font-size:1.1rem; cursor:pointer; color:var(--accent);}
+  .stepper span{min-width:26px; text-align:center; font-weight:700;}
+  .editor input{flex:1 1 140px; min-width:0; padding:8px 10px; border-radius:10px; border:1px solid var(--border); font-size:16px; background:var(--input);}
+  .seg{display:flex; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--card);}
+  .seg button{border:none; background:none; padding:7px 9px; font-size:.78rem; font-weight:600; cursor:pointer; color:var(--soft-text);}
+  .seg button.on{background:var(--accent); color:var(--on-accent);}
+  .btn{border:none; background:var(--accent); color:var(--on-accent); border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:.88rem;}
+  .btn.ghost{background:var(--card); color:var(--soft-text); border:1px solid var(--border);}
+  .btn.danger{background:none; color:var(--danger); border:1px solid var(--border);}
+  .btn:disabled{opacity:.45; cursor:default;}
+
+  .add-card{background:var(--card); border:2px dashed var(--accent-line); border-radius:14px; padding:12px; margin-bottom:10px;}
+  .add-card .title{font-weight:700; margin-bottom:8px; overflow-wrap:anywhere;}
+  .add-card .row{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  .add-card select, .sheet select{padding:8px; border-radius:10px; border:1px solid var(--border); background:var(--input); font-size:.85rem; min-width:0; max-width:100%;}
+
+  .meal{background:var(--card); border:1px solid var(--border-soft); border-radius:14px; padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 4px var(--shadow);}
+  .meal-head{display:flex; align-items:center; gap:8px;}
+  .meal-head .mname{flex:1; font-weight:700; font-size:1rem; overflow-wrap:anywhere;}
+  .meal-head .mcount{font-size:.78rem; color:var(--muted); font-weight:600;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;}
+  .chip{font-size:.8rem; padding:4px 9px; border-radius:20px; background:var(--hover); border:1px solid var(--border-soft); display:inline-flex; align-items:center; gap:4px;}
+  .chip.on{background:var(--checked); border-color:var(--accent-line);}
+  .chip button{border:none; background:none; color:var(--danger); cursor:pointer; padding:0 0 0 2px; font-size:.85rem;}
+  .meal-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .meal input.rename{flex:1; padding:8px 10px; border-radius:10px; border:1px solid var(--border); font-size:16px; background:var(--input); font-weight:700;}
+
+  .empty-msg{text-align:center; color:var(--muted2); padding:30px 10px; font-size:.9rem; line-height:1.5;}
+
   footer{
-    position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #eee7d8;
+    position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--border-soft);
     padding:10px 14px; display:flex; gap:10px; justify-content:center;
-    box-shadow:0 -2px 10px rgba(0,0,0,.05);
+    box-shadow:0 -2px 10px var(--shadow); z-index:5;
   }
   footer button{
-    padding:9px 16px; border-radius:10px; border:1px solid #ddd6c9; background:#fff;
-    font-size:.85rem; font-weight:600; cursor:pointer; color:#5b5346;
+    padding:10px 16px; border-radius:10px; border:1px solid var(--border); background:var(--card);
+    font-size:.88rem; font-weight:600; cursor:pointer; color:var(--soft-text);
   }
-  footer button.primary{background:#2f6b45; color:#fff; border-color:#2f6b45;}
+  footer button.primary{background:var(--accent); color:var(--on-accent); border-color:var(--accent); flex:1; max-width:320px;}
+  footer button.more{font-size:1.1rem; padding:8px 14px; line-height:1;}
+  .menu{position:fixed; right:14px; bottom:64px; background:var(--card); border:1px solid var(--border); border-radius:14px;
+    box-shadow:0 8px 30px rgba(0,0,0,.2); padding:6px; display:none; flex-direction:column; min-width:230px; z-index:20;}
+  .menu.open{display:flex;}
+  .menu button{border:none; background:none; text-align:left; padding:11px 12px; font-size:.92rem; border-radius:9px; cursor:pointer;}
+  .menu button:active{background:var(--hover);}
+  .menu button.danger{color:var(--danger);}
+  .menu hr{border:none; border-top:1px solid var(--border-soft); margin:4px 6px;}
+
+  .toast{position:fixed; left:50%; bottom:76px; transform:translateX(-50%) translateY(20px); background:#2b2620; color:#fff;
+    padding:10px 16px; border-radius:12px; font-size:.88rem; opacity:0; pointer-events:none; transition:all .2s; z-index:30; max-width:90vw; text-align:center;}
+  :root[data-theme="dark"] .toast{background:#e9e6df; color:#121512;}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .overlay{position:fixed; inset:0; background:var(--overlay); display:none; z-index:40; align-items:flex-end; justify-content:center;}
+  .overlay.open{display:flex;}
+  .sheet{background:var(--card); width:100%; max-width:640px; max-height:92vh; border-radius:18px 18px 0 0; display:flex; flex-direction:column;}
+  .sheet-head{display:flex; align-items:center; justify-content:space-between; padding:14px 16px 8px;}
+  .sheet-head h2{margin:0; font-size:1.05rem;}
+  .sheet-head .x{border:none; background:none; font-size:1.3rem; cursor:pointer; color:var(--muted);}
+  .sheet-body{overflow-y:auto; padding:0 16px 10px; -webkit-overflow-scrolling:touch;}
+  .sheet-foot{padding:10px 16px 16px; border-top:1px solid var(--border-soft); display:flex; flex-direction:column; gap:8px;}
+  .sheet textarea{width:100%; min-height:110px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); font-size:16px; background:var(--input); resize:vertical;}
+  .sheet .hint{font-size:.8rem; color:var(--muted); margin:6px 0 10px; line-height:1.4;}
+  .sheet .bar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0;}
+  .imp-row{display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--border-soft);}
+  .imp-row input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent); flex:none; margin-top:6px;}
+  .imp-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:5px;}
+  .imp-main select{width:100%;}
+  .imp-raw{font-size:.76rem; color:var(--muted); overflow-wrap:anywhere;}
+  .imp-new{display:flex; gap:6px; flex-wrap:wrap;}
+  .imp-new select{flex:1 1 140px;}
+  .imp-row.off .imp-main{opacity:.45;}
+  .foot-row{display:flex; gap:8px;}
+  .foot-row > *{flex:1;}
+  .foot-row input{min-width:0; padding:10px 12px; border-radius:10px; border:1px solid var(--border); font-size:16px; background:var(--input);}
+
   .setup-banner{
     background:#fff3cd; border:1px solid #ffe08a; color:#7a5b00; border-radius:12px;
     padding:12px 14px; font-size:.82rem; margin-bottom:12px; line-height:1.4;
   }
   .setup-banner code{background:#fff; padding:1px 5px; border-radius:5px;}
   .lock-screen{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
-  .lock-card{background:#fff; border-radius:16px; padding:28px 22px; max-width:360px; width:100%;
+  .lock-card{background:var(--card); border-radius:16px; padding:28px 22px; max-width:360px; width:100%;
     text-align:center; box-shadow:0 4px 20px rgba(0,0,0,.08);}
   .lock-icon{font-size:2.2rem; margin-bottom:6px;}
   .lock-card h2{font-size:1.15rem; margin:0 0 8px;}
-  .lock-card p{font-size:.9rem; color:#666; margin:0 0 16px; line-height:1.4;}
-  .lock-card input{width:100%; box-sizing:border-box; padding:12px; font-size:16px;
-    border:1px solid #ddd; border-radius:10px; margin-bottom:10px;}
+  .lock-card p{font-size:.9rem; color:var(--muted); margin:0 0 16px; line-height:1.4;}
+  .lock-card input{width:100%; box-sizing:border-box; padding:12px; font-size:16px; background:var(--input);
+    border:1px solid var(--border); border-radius:10px; margin-bottom:10px;}
   .lock-card button{width:100%; padding:12px; font-size:1rem; border:0; border-radius:10px;
-    background:#2f6b45; color:#fff; font-weight:600; cursor:pointer;}
+    background:var(--accent); color:#fff; font-weight:600; cursor:pointer;}
 </style>
 </head>
 <body>
@@ -156,17 +246,21 @@
 
   <header>
     <h1>🛒 Nahas Family Grocery List</h1>
-    <p>Check an item when you need it — it shows up in To Buy. Tap ✎ to add a quantity or note. In the store, tick items in To Buy as they go in the cart.</p>
+    <p>Tap an item when you need it and it lands in To Buy. Tap ✎ for a quantity or note. In the store, tap items in To Buy as they go in the cart.</p>
     <div class="sync-status"><span class="dot" id="syncDot"></span><span id="syncText">Connecting…</span></div>
     <div class="tobuy-count" id="tobuyCount">🛒 0 items to buy</div>
   </header>
 
   <div class="controls">
-    <div class="search"><input id="searchInput" type="text" placeholder="🔍 Search items..."></div>
+    <div class="search" id="searchWrap">
+      <input id="searchInput" type="text" placeholder="🔍 Search or add an item…" autocomplete="off" enterkeyhint="go">
+      <button class="clear" id="searchClear" aria-label="Clear search">✕</button>
+    </div>
     <div class="store-tabs" id="storeTabs">
       <button data-store="ALL" class="active">All</button>
       <button data-store="G">Costco</button>
       <button data-store="S">Superstore</button>
+      <button data-store="meals">Meals</button>
       <button data-store="tobuy">To Buy</button>
     </div>
     <div class="store-tabs sub-tabs" id="tobuyStoreTabs" style="display:none;">
@@ -174,25 +268,54 @@
       <button data-tobuystore="G">Costco only</button>
       <button data-tobuystore="S">Superstore only</button>
     </div>
-    <div class="cart-bar" id="cartBar" style="display:none;">
-      <span id="cartText"></span>
-      <button id="doneShoppingBtn">Done shopping</button>
-    </div>
-    <div class="add-row">
-      <input id="newItemName" type="text" placeholder="Add an item...">
-      <select id="newItemCat"></select>
-      <button id="addBtn">Add</button>
-    </div>
   </div>
 
   <div id="listContainer"></div>
 </div>
 
-<footer>
-  <button id="resetChecksBtn">Clear list</button>
-  <button id="clearCustomBtn">Remove added items</button>
-  <button class="primary" id="expandAllBtn">Expand / collapse all</button>
+<footer id="footer">
+  <button class="primary" id="doneShoppingBtn" style="display:none;">✅ Done shopping</button>
+  <button class="primary" id="newMealBtn" style="display:none;">＋ New meal</button>
+  <button id="importBtn">📋 Add from a list</button>
+  <button class="more" id="moreBtn" aria-label="More">⋯</button>
 </footer>
+
+<div class="menu" id="menu">
+  <button id="expandAllBtn">↕️ Expand / collapse all</button>
+  <button id="themeBtn">🌓 Theme: Auto</button>
+  <hr>
+  <button class="danger" id="resetChecksBtn">Clear the whole list</button>
+  <button class="danger" id="clearCustomBtn">Remove all added items</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="importOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="sheet-head"><h2 id="importTitle">Add from a list or recipe</h2><button class="x" id="importClose" aria-label="Close">✕</button></div>
+    <div class="sheet-body">
+      <p class="hint">Paste a shopping list or recipe from Claude, Muse, your notes or a website. Each line is matched to your list — check the matches, then add.</p>
+      <div class="bar">
+        <button class="btn ghost" id="pasteBtn">📋 Paste from clipboard</button>
+      </div>
+      <textarea id="importText" placeholder="e.g.&#10;3 avocados&#10;1 lb ground beef&#10;2 cans black beans&#10;Lime&#10;Cilantro"></textarea>
+      <div class="bar" id="importStoreBar" style="display:none;">
+        <span style="font-size:.85rem;">New items are from</span>
+        <div class="seg" id="importStore">
+          <button data-s="B" class="on">Both</button><button data-s="G">Costco</button><button data-s="S">Superstore</button>
+        </div>
+      </div>
+      <div id="importPreview"></div>
+    </div>
+    <div class="sheet-foot">
+      <div class="foot-row" id="mealNameRow">
+        <input id="mealName" type="text" maxlength="60" placeholder="Meal name (optional)">
+        <button class="btn ghost" id="saveMealBtn" disabled>Save as meal</button>
+      </div>
+      <button class="btn" id="addToListBtn" disabled>Add to list</button>
+    </div>
+  </div>
+</div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -236,6 +359,20 @@ function readKey(){
   return KEY_OK(saved) ? saved : null;
 }
 
+/* ---------------------------------------------------------------------
+   INCOMING LIST — text can arrive in the URL (?text=…), from a link
+   Claude makes or from the Android share sheet (manifest share_target).
+   It's held until the list is unlocked, then opens the import sheet.
+--------------------------------------------------------------------- */
+function readIncoming(){
+  const q = new URLSearchParams(location.search);
+  const parts = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean);
+  if(!parts.length) return null;
+  history.replaceState(null, "", location.pathname + location.hash);
+  return parts.join("\n");
+}
+const incomingText = readIncoming();
+
 let db, docRef;
 const familyKey = readKey();
 if (!NOT_CONFIGURED) {
@@ -250,12 +387,7 @@ if (!NOT_CONFIGURED) {
 
 /* ---------------------------------------------------------------------
    STATIC ITEM CATALOG (not stored in Firebase — just code, identical on
-   every device. Only checked/custom/collapsed state, which changes as
-   you shop, lives in Firestore and syncs live.)
-
-   Checking an item means "we need this" — it moves into the To Buy
-   view. Unchecking means "we don't need it" — it goes back to sitting
-   in its regular category, out of the way.
+   every device). Family-added items live in Firestore `custom`.
 --------------------------------------------------------------------- */
 const CATS = [
   ["produce","🥦 Produce"],["dairy","🧀 Dairy & Eggs"],["meat","🥩 Meat & Seafood"],
@@ -495,54 +627,145 @@ const DATA = [
 ["Washer fluid","batteries","G"]
 ];
 
-function slug(name){ return name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,''); }
-
-let remote = { checked:{}, custom:[], collapsed:{}, qty:{}, notes:{}, bought:{} };
+/* ======================================================================
+   STATE
+   Firestore doc fields (all written with scoped, per-field updates):
+     checked  {id: bool}     needed / on To Buy
+     bought   {id: true}     in the cart (To Buy only)
+     qty      {id: n}        only when > 1
+     notes    {id: text}
+     stores   {id: G|S|B}    store for family-added items, or an override
+     custom   [{id,name,cat}] family-added items
+     bundles  {mealId: {name, items:[{id, qty}], created}}
+     collapsed{catId: bool}
+====================================================================== */
+const EMPTY = () => ({checked:{}, custom:[], collapsed:{}, qty:{}, notes:{}, bought:{}, stores:{}, bundles:{}});
+let remote = EMPTY();
+let activeStore = "ALL";
+let toBuyStoreFilter = "ALL";
+let searchTerm = "";
 let editingId = null;   // item whose qty/note editor is open
 let noteDraft = null;   // unsaved note text, kept across live re-renders
+let editingMeal = null; // meal card in edit mode
 
+const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const STORE_LABEL = {G:"Costco", S:"Superstore", B:"Both"};
+const CAT_LABEL = Object.fromEntries(CATS);
 const qtyOf = id => Math.max(1, parseInt((remote.qty||{})[id], 10) || 1);
 const noteOf = id => ((remote.notes||{})[id] || "");
 const isBought = id => !!(remote.bought||{})[id];
+const isNeeded = id => !!(remote.checked||{})[id];
 
-// One scoped write with several dotted field paths (still never rebuilds a map).
-function writeMany(fields){ return writeField(fields); }
+function slug(name){ return name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,''); }
+function newId(name, n=0){ return (slug(name) || "item") + "_" + (Date.now() + n).toString(36); }
 
+/* ---------- Matching: turn any wording into comparable tokens ---------- */
+const STOP = new Set(("a an the of and or for with to large small medium extra ripe whole about optional plus some few " +
+  "chopped minced sliced finely roughly thinly peeled seeded trimmed cubed grated packed softened melted " +
+  "room temperature cold warm good quality organic seasoning").split(" "));
+function singular(w){
+  if(w.length <= 3) return w;
+  if(w.endsWith("ies")) return w.slice(0,-3) + "y";
+  if(/(oes|ches|shes|xes|sses)$/.test(w)) return w.slice(0,-2);
+  if(w.endsWith("s") && !/(ss|us|is)$/.test(w)) return w.slice(0,-1);
+  return w;
+}
+function tokens(s){
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g," and ")
+    .replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w && !STOP.has(w)).map(singular);
+}
+const normKey = s => tokens(s).join(" ");
+
+function allItems(){
+  const st = remote.stores || {};
+  const base = DATA.map(d=>{ const id = slug(d[0]); return {id, name:d[0], cat:d[1], store: st[id] || d[2]}; });
+  const custom = (remote.custom||[]).map(c=>({id:c.id, name:c.name, cat:c.cat, store: st[c.id] || "B", custom:true, raw:c}));
+  return base.concat(custom);
+}
+const itemTokens = new Map();
+function tokOf(it){
+  let t = itemTokens.get(it.name);
+  if(!t){ t = tokens(it.name.replace(/\([^)]*\)/g, " ")); itemTokens.set(it.name, t); }
+  return t;
+}
+// An existing item with the same wording (ignores plurals, case, brackets).
+function findExact(name, items = allItems()){
+  const k = normKey(name.replace(/\([^)]*\)/g, " "));
+  if(!k) return null;
+  return items.find(it => tokOf(it).join(" ") === k || normKey(it.name) === normKey(name)) || null;
+}
+function scoreMatch(L, it){
+  const C = tokOf(it);
+  if(!C.length || !L.length) return 0;
+  const inter = C.filter(t=>L.includes(t)).length;
+  if(inter === C.length) return 1 + C.length*0.1 + (L.length === C.length ? 0.05 : 0); // all of the item's words are in the line
+  if(L.every(t=>C.includes(t))) return 0.6 + 0.3*(L.length/C.length);                    // line is a shorter form of the item
+  return 0.9 * inter / new Set([...L, ...C]).size;
+}
+function candidatesFor(L, items){
+  return items.map(it=>({it, s:scoreMatch(L, it)})).filter(x=>x.s >= 0.34)
+    .sort((a,b)=> b.s - a.s || a.it.name.length - b.it.name.length).slice(0, 4);
+}
+function pickDefault(cands){
+  if(!cands.length) return null;
+  const [a, b] = cands;
+  if(a.s >= 1) return a.it;
+  if(a.s >= 0.6 && (!b || a.s - b.s > 0.01)) return a.it;
+  return null;
+}
+
+/* ---------- Writes (always scoped field paths — never rebuild a whole map) ---------- */
+async function writeField(partial){
+  if(NOT_CONFIGURED || !docRef) return;
+  try{ await updateDoc(docRef, partial); }
+  catch(e){ console.error("Write failed", e); setSync('error', 'Sync error — check connection'); }
+}
+const writeDeep = (path, value) => writeField({[path]: value});
+const writeMany = fields => Object.keys(fields).length ? writeField(fields) : null;
+
+function need(id, qty){
+  const f = {[`checked.${id}`]: true};
+  if(qty > 1) f[`qty.${id}`] = Math.max(qty, isNeeded(id) ? qtyOf(id) : 1);
+  return f;
+}
 // Taking an item off the list also clears its cart state and quantity.
 // Notes are kept: they're usually lasting preferences ("the organic one").
 function unneed(id){
   writeMany({[`checked.${id}`]: false, [`bought.${id}`]: deleteField(), [`qty.${id}`]: deleteField()});
 }
-
 function saveNote(id, text){
   const t = (text||"").trim().slice(0, 140);
   if(t === noteOf(id)) return;
   writeDeep(`notes.${id}`, t ? t : deleteField());
 }
-let activeStore = "ALL";
-let toBuyStoreFilter = "ALL";
-let searchTerm = "";
-
-function allItems(){
-  const base = DATA.map(d=>({id:slug(d[0]), name:d[0], cat:d[1], store:d[2]}));
-  const custom = (remote.custom||[]).map(c=>({id:c.id, name:c.name, cat:c.cat, store:"custom", custom:true}));
-  return base.concat(custom);
-}
-
-function populateCatSelect(){
-  const sel = document.getElementById('newItemCat');
-  sel.innerHTML = "";
-  CATS.filter(c=>c[0]!=="custom").forEach(c=>{
-    const o = document.createElement('option'); o.value = c[0]; o.textContent = c[1]; sel.appendChild(o);
+// Adds family items in one write; returns their ids. Re-uses an existing item with the same wording.
+function createItems(list){ // [{name, cat, store}]
+  const items = allItems(), made = [], fields = {}, ids = [];
+  list.forEach((x, n)=>{
+    const ex = findExact(x.name, items.concat(made));
+    if(ex){ ids.push(ex.id); return; }
+    const id = newId(x.name, n);
+    const it = {id, name:x.name, cat:x.cat || "custom"};
+    made.push({...it, store:x.store}); ids.push(id);
+    fields[`stores.${id}`] = x.store || "B";
   });
+  if(made.length) writeField({ custom: arrayUnion(...made.map(({id,name,cat})=>({id,name,cat}))) });
+  return {ids, fields};
 }
 
-function badgeInfo(store){
-  if(store==="G") return ["G","Costco"];
-  if(store==="S") return ["S","Superstore"];
-  if(store==="B") return ["B","Both"];
-  return [null,null];
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* ======================================================================
+   RENDER
+====================================================================== */
+function badgeHtml(store){
+  return STORE_LABEL[store] ? `<span class="badge ${store}">${STORE_LABEL[store]}</span>` : "";
 }
 
 function buildEditor(it, qty, note){
@@ -552,11 +775,17 @@ function buildEditor(it, qty, note){
     <div class="stepper">
       <button class="minus" aria-label="Less">−</button><span>${qty}</span><button class="plus" aria-label="More">+</button>
     </div>
+    <div class="seg" aria-label="Store">${["B","G","S"].map(s=>`<button data-s="${s}" class="${it.store===s?"on":""}">${STORE_LABEL[s]}</button>`).join("")}</div>
     <input type="text" maxlength="140" placeholder="Note (brand, size, “the organic one”…)" value="${esc(noteDraft ?? note)}">
-    <button class="done">Done</button>`;
+    <button class="btn done">Done</button>`;
   const setQty = n => writeDeep(`qty.${it.id}`, n<=1 ? deleteField() : n);
   ed.querySelector('.minus').addEventListener('click', ()=>setQty(qty-1));
   ed.querySelector('.plus').addEventListener('click', ()=>setQty(Math.min(99, qty+1)));
+  ed.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click', ()=>{
+    const base = DATA.find(d=>slug(d[0])===it.id);
+    // Catalog items only store an override when it differs from the built-in tag.
+    writeDeep(`stores.${it.id}`, base && base[2]===b.dataset.s ? deleteField() : b.dataset.s);
+  }));
   const input = ed.querySelector('input');
   input.addEventListener('input', ()=>{ noteDraft = input.value; });
   const finish = ()=>{ saveNote(it.id, input.value); editingId=null; noteDraft=null; render(); };
@@ -568,50 +797,56 @@ function buildEditor(it, qty, note){
 }
 
 function render(){
-  const container = document.getElementById('listContainer');
+  const container = $('listContainer');
   container.innerHTML = "";
   const items = allItems();
-  const term = searchTerm.trim().toLowerCase();
-  const toBuyMode = activeStore === "tobuy";
+  const term = searchTerm.trim();
+  const termL = term.toLowerCase();
+  const mode = activeStore === "tobuy" ? "tobuy" : activeStore === "meals" ? "meals" : "browse";
+  const toBuyMode = mode === "tobuy";
 
+  // Header counts + footer
   let totalToBuy = 0, totalInCart = 0;
-  items.forEach(it=>{
-    if(!remote.checked[it.id]) return;
-    if(isBought(it.id)) totalInCart++; else totalToBuy++;
-  });
-  document.getElementById('tobuyCount').textContent =
-    `🛒 ${totalToBuy} item${totalToBuy===1?"":"s"} to buy` + (totalInCart ? ` · ✅ ${totalInCart} in cart` : "");
-  const cartBar = document.getElementById('cartBar');
-  cartBar.style.display = (toBuyMode && totalInCart) ? "flex" : "none";
-  document.getElementById('cartText').textContent = `✅ ${totalInCart} in the cart`;
+  items.forEach(it=>{ if(!isNeeded(it.id)) return; if(isBought(it.id)) totalInCart++; else totalToBuy++; });
+  $('tobuyCount').textContent = `🛒 ${totalToBuy} item${totalToBuy===1?"":"s"} to buy` + (totalInCart ? ` · ✅ ${totalInCart} in cart` : "");
+  const done = $('doneShoppingBtn');
+  done.style.display = (toBuyMode && totalInCart) ? "" : "none";
+  done.textContent = `✅ Done shopping (${totalInCart})`;
+  $('newMealBtn').style.display = mode === "meals" ? "" : "none";
+  $('importBtn').style.display = (toBuyMode && totalInCart) ? "none" : "";
+  $('expandAllBtn').style.display = mode === "browse" ? "" : "none";
+  $('searchWrap').classList.toggle('has-text', !!term);
+  $('searchInput').placeholder = mode === "meals" ? "🔍 Search meals…" : "🔍 Search or add an item…";
+
+  if(mode === "meals"){ renderMeals(container, items, termL); return; }
+
+  // "Add" card when the search has no exact match on screen
+  if(term) container.appendChild(buildAddCard(term, items, mode));
 
   let anyRendered = false;
-
   CATS.forEach(([catId, catLabel])=>{
     let catItems = items.filter(it=>it.cat===catId);
-
     if(toBuyMode){
-      catItems = catItems.filter(it=>!!remote.checked[it.id]);
-      if(toBuyStoreFilter==="G") catItems = catItems.filter(it=>it.store==="G"||it.store==="B"||it.store==="custom");
-      else if(toBuyStoreFilter==="S") catItems = catItems.filter(it=>it.store==="S"||it.store==="B"||it.store==="custom");
+      catItems = catItems.filter(it=>isNeeded(it.id));
+      if(toBuyStoreFilter==="G") catItems = catItems.filter(it=>it.store!=="S");
+      else if(toBuyStoreFilter==="S") catItems = catItems.filter(it=>it.store!=="G");
     } else {
-      // Items stay visible here whether checked or not — checking just adds
-      // them to the To Buy tab as well; it doesn't remove them from here.
-      if(activeStore==="G") catItems = catItems.filter(it=>it.store==="G"||it.store==="B");
-      else if(activeStore==="S") catItems = catItems.filter(it=>it.store==="S"||it.store==="B");
+      // Items stay visible here whether needed or not.
+      if(activeStore==="G") catItems = catItems.filter(it=>it.store!=="S");
+      else if(activeStore==="S") catItems = catItems.filter(it=>it.store!=="G");
     }
-    if(term) catItems = catItems.filter(it=>it.name.toLowerCase().includes(term));
+    if(termL) catItems = catItems.filter(it=>it.name.toLowerCase().includes(termL) || noteOf(it.id).toLowerCase().includes(termL));
     if(catItems.length===0) return;
 
     anyRendered = true;
-    const isCollapsed = toBuyMode ? false : !!(remote.collapsed||{})[catId];
+    const isCollapsed = (toBuyMode || termL) ? false : !!(remote.collapsed||{})[catId];
     const catDiv = document.createElement('div');
     catDiv.className = "cat" + (isCollapsed ? " collapsed" : "") + (toBuyMode ? " tobuy" : "");
     const head = document.createElement('div');
     head.className = "cat-head";
     head.innerHTML = `<div class="left"><span class="chev">▾</span>${catLabel}</div><div class="count"></div>`;
     head.addEventListener('click', ()=>{
-      if(toBuyMode) return; // always fully expanded while shopping
+      if(toBuyMode || termL) return; // always fully expanded while shopping or searching
       writeDeep(`collapsed.${catId}`, !isCollapsed);
     });
     catDiv.appendChild(head);
@@ -623,25 +858,31 @@ function render(){
       ? (isBought(a.id) ? 1 : -1)
       : a.name.localeCompare(b.name));
     catItems.forEach(it=>{
-      const checked = !!remote.checked[it.id];
+      const checked = isNeeded(it.id);
       const bought = checked && isBought(it.id);
       const qty = qtyOf(it.id), note = noteOf(it.id);
       const row = document.createElement('div');
       row.className = "item" + (checked && !toBuyMode ? " checked" : "") + (bought ? " bought" : "");
-      const [badge, badgeLabel] = badgeInfo(it.store);
       // In To Buy the box means "in the cart"; everywhere else it means "we need this".
       const boxOn = toBuyMode ? bought : checked;
       row.innerHTML = `
         <input type="checkbox" ${boxOn?"checked":""} aria-label="${toBuyMode?"In cart":"Need"}">
         <span class="name">${esc(it.name)}${checked && qty>1?`<span class="qty">×${qty}</span>`:""}${checked && note?`<span class="note">${esc(note)}</span>`:""}</span>
-        ${badge?`<span class="badge ${badge}">${badgeLabel}</span>`:""}
-        ${checked?`<button class="edit${(qty>1||note)?" has":""}" title="Quantity & note" aria-label="Quantity and note">✎</button>`:""}
-        ${it.custom?`<button class="del" title="Remove">✕</button>`:""}
+        ${badgeHtml(it.store)}
+        ${checked?`<button class="edit${(qty>1||note)?" has":""}" title="Quantity, store & note" aria-label="Quantity, store and note">✎</button>`:""}
+        ${it.custom?`<button class="del" title="Remove for good" aria-label="Remove for good">✕</button>`:""}
       `;
-      row.querySelector('input').addEventListener('change', (e)=>{
-        if(toBuyMode) writeDeep(`bought.${it.id}`, e.target.checked ? true : deleteField());
-        else if(e.target.checked) writeDeep(`checked.${it.id}`, true);
+      const box = row.querySelector('input');
+      const toggle = on => {
+        if(toBuyMode) writeDeep(`bought.${it.id}`, on ? true : deleteField());
+        else if(on) writeDeep(`checked.${it.id}`, true);
         else { if(editingId===it.id){ editingId=null; noteDraft=null; } unneed(it.id); }
+      };
+      box.addEventListener('change', e=>toggle(e.target.checked));
+      // Tap anywhere on the row (except its buttons) to tick it.
+      row.addEventListener('click', e=>{
+        if(e.target.closest('button, input')) return;
+        box.checked = !box.checked; toggle(box.checked);
       });
       if(checked){
         row.querySelector('.edit').addEventListener('click', ()=>{
@@ -655,9 +896,10 @@ function render(){
       }
       if(it.custom){
         row.querySelector('.del').addEventListener('click', ()=>{
-          writeField({ custom: arrayRemove({id: it.id, name: it.name, cat: it.cat}) });
+          if(!confirm(`Remove “${it.name}” for good? (It's an item you added.)`)) return;
+          writeField({ custom: arrayRemove(it.raw) });
           writeMany({[`checked.${it.id}`]: deleteField(), [`bought.${it.id}`]: deleteField(),
-                     [`qty.${it.id}`]: deleteField(), [`notes.${it.id}`]: deleteField()});
+                     [`qty.${it.id}`]: deleteField(), [`notes.${it.id}`]: deleteField(), [`stores.${it.id}`]: deleteField()});
         });
       }
       body.appendChild(row);
@@ -671,71 +913,434 @@ function render(){
     container.appendChild(catDiv);
   });
 
-  if(!anyRendered){
-    container.innerHTML = toBuyMode
+  if(!anyRendered && !term){
+    container.insertAdjacentHTML('beforeend', toBuyMode
       ? (toBuyStoreFilter==="ALL"
-          ? `<div class="empty-msg">Nothing on your list yet — check off what you need from the All / Costco / Superstore tabs 🙂</div>`
+          ? `<div class="empty-msg">Nothing on your list yet — tap what you need in the All / Costco / Superstore tabs, or add a whole meal from Meals 🙂</div>`
           : `<div class="empty-msg">Nothing to buy at ${toBuyStoreFilter==="G"?"Costco":"Superstore"} right now 🙂</div>`)
-      : `<div class="empty-msg">No items match. Try a different search or filter 🙂</div>`;
+      : `<div class="empty-msg">No items match. Try a different search or filter 🙂</div>`);
   }
 }
 
-async function writeField(partial){
-  if(NOT_CONFIGURED) return;
+/* ---------- Search that adds ---------- */
+function defaultStore(){
+  if(activeStore==="G"||activeStore==="S") return activeStore;
+  if(activeStore==="tobuy" && toBuyStoreFilter!=="ALL") return toBuyStoreFilter;
+  return "B";
+}
+function buildAddCard(term, items, mode){
+  const card = document.createElement('div');
+  const exact = findExact(term, items);
+  // Already on the list: nothing to add, its row is shown below.
+  if(exact && isNeeded(exact.id)) return document.createComment("already on the list");
+  card.className = "add-card";
+  if(exact){
+    card.innerHTML = `<div class="title">${esc(exact.name)} ${badgeHtml(exact.store)} isn't on the list yet</div>
+      <div class="row"><button class="btn add">＋ Put it on the list</button></div>`;
+    card.querySelector('.add').addEventListener('click', ()=>addFromSearch());
+    return card;
+  }
+  // Guess a category from the closest existing item.
+  const best = candidatesFor(tokens(term), items)[0];
+  const guessCat = best && best.s >= 0.6 ? best.it.cat : "custom";
+  card.innerHTML = `<div class="title">＋ Add “${esc(term)}”</div>
+    <div class="row">
+      <select class="cat">${CATS.map(([id,l])=>`<option value="${id}" ${id===guessCat?"selected":""}>${l}</option>`).join("")}</select>
+      <div class="seg">${["B","G","S"].map(s=>`<button data-s="${s}" class="${s===defaultStore()?"on":""}">${STORE_LABEL[s]}</button>`).join("")}</div>
+      <button class="btn add">Add</button>
+    </div>`;
+  card.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click', ()=>{
+    card.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on', x===b));
+  }));
+  card.querySelector('.add').addEventListener('click', ()=>addFromSearch({
+    cat: card.querySelector('select').value,
+    store: card.querySelector('.seg .on').dataset.s
+  }));
+  return card;
+}
+function addFromSearch(opts){
+  const term = searchTerm.trim();
+  if(!term) return;
+  const items = allItems();
+  const exact = findExact(term, items);
+  if(exact){
+    if(isNeeded(exact.id)) toast(`“${exact.name}” is already on the list`);
+    else { writeDeep(`checked.${exact.id}`, true); toast(`✓ ${exact.name} added to To Buy`); }
+  } else {
+    const card = $('listContainer').querySelector('.add-card');
+    const cat = opts?.cat || card?.querySelector('select')?.value || "custom";
+    const store = opts?.store || card?.querySelector('.seg .on')?.dataset.s || defaultStore();
+    const name = term.charAt(0).toUpperCase() + term.slice(1);
+    const {ids, fields} = createItems([{name, cat, store}]);
+    writeMany({...fields, ...need(ids[0], 1)});
+    toast(`✓ ${name} added to To Buy`);
+  }
+  searchTerm = ""; $('searchInput').value = ""; render();
+}
+
+/* ======================================================================
+   MEALS — saved bundles of items you can add to the list in one tap
+====================================================================== */
+function mealsSorted(){
+  return Object.entries(remote.bundles||{}).filter(([,m])=>m && m.name)
+    .map(([id,m])=>({id, ...m})).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function renderMeals(container, items, termL){
+  const byId = new Map(items.map(it=>[it.id, it]));
+  let meals = mealsSorted();
+  if(termL) meals = meals.filter(m => m.name.toLowerCase().includes(termL) ||
+    (m.items||[]).some(x => (byId.get(x.id)?.name||"").toLowerCase().includes(termL)));
+  if(!meals.length){
+    container.innerHTML = termL
+      ? `<div class="empty-msg">No meals match “${esc(termL)}”.</div>`
+      : `<div class="empty-msg">No meals yet.<br>Tap <b>＋ New meal</b> and paste a recipe or ingredient list — from Claude, Muse or anywhere — then save it. Next time, one tap puts every ingredient on the list.</div>`;
+    return;
+  }
+  meals.forEach(m=>{
+    const list = (m.items||[]).filter(x=>byId.has(x.id));
+    const onList = list.filter(x=>isNeeded(x.id)).length;
+    const card = document.createElement('div');
+    card.className = "meal";
+    const editing = editingMeal === m.id;
+    card.innerHTML = `
+      <div class="meal-head">
+        ${editing ? `<input class="rename" maxlength="60" value="${esc(m.name)}">` : `<span class="mname">🍽️ ${esc(m.name)}</span>`}
+        <span class="mcount">${list.length} item${list.length===1?"":"s"}${onList && !editing ? ` · ${onList} on list` : ""}</span>
+      </div>
+      <div class="chips">${list.map(x=>{
+        const it = byId.get(x.id);
+        return `<span class="chip ${isNeeded(x.id)?"on":""}">${esc(it.name)}${x.qty>1?` ×${x.qty}`:""}${editing?`<button data-rm="${esc(x.id)}" aria-label="Remove">✕</button>`:""}</span>`;
+      }).join("") || `<span class="imp-raw">No items yet.</span>`}</div>
+      <div class="meal-actions">
+        ${editing
+          ? `<button class="btn ghost more">＋ Add items</button><button class="btn danger del">Delete meal</button><button class="btn fin" style="margin-left:auto">Done</button>`
+          : `<button class="btn add" ${list.length && onList < list.length ? "" : "disabled"}>${list.length && onList === list.length ? "✓ All on the list" : "＋ Add to list"}</button><button class="btn ghost ed">✎ Edit</button>`}
+      </div>`;
+    if(editing){
+      const rename = card.querySelector('.rename');
+      const saveName = ()=>{ const n = rename.value.trim(); if(n && n !== m.name) writeDeep(`bundles.${m.id}.name`, n); };
+      rename.addEventListener('keydown', e=>{ if(e.key==="Enter"){ e.preventDefault(); rename.blur(); } });
+      rename.addEventListener('blur', saveName);
+      card.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click', ()=>{
+        writeDeep(`bundles.${m.id}.items`, (m.items||[]).filter(x=>x.id !== b.dataset.rm));
+      }));
+      card.querySelector('.more').addEventListener('click', ()=>openImport({mealId: m.id}));
+      card.querySelector('.del').addEventListener('click', ()=>{
+        if(!confirm(`Delete the meal “${m.name}”? (The items stay in your list.)`)) return;
+        editingMeal = null; writeDeep(`bundles.${m.id}`, deleteField());
+      });
+      card.querySelector('.fin').addEventListener('click', ()=>{ saveName(); editingMeal = null; render(); });
+    } else {
+      card.querySelector('.add').addEventListener('click', ()=>{
+        const f = {}; let n = 0;
+        list.forEach(x=>{ if(!isNeeded(x.id)) n++; Object.assign(f, need(x.id, x.qty||1)); });
+        writeMany(f);
+        toast(`✓ Added ${n} item${n===1?"":"s"} from ${m.name}`);
+      });
+      card.querySelector('.ed').addEventListener('click', ()=>{ editingMeal = m.id; render(); });
+    }
+    container.appendChild(card);
+  });
+}
+
+/* ======================================================================
+   IMPORT — paste a list or recipe; each line is matched to the catalog
+====================================================================== */
+const FRAC = "½¼¾⅓⅔⅛⅜⅝⅞";
+const NUM = `(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d*[${FRAC}]|\\d+(?:[.,]\\d+)?)`;
+const MEASURE = "cups?|c|tbsps?|tbs|tablespoons?|tsps?|teaspoons?|g|grams?|kg|kgs|kilos?|kilograms?|mls?|millilitres?|milliliters?|l|litres?|liters?|lbs?|pounds?|oz|ounces?|cloves?|pinch(?:es)?|dash(?:es)?|handfuls?|slices?|sprigs?|stalks?|sticks?|inch(?:es)?|cm|fl\\.? oz";
+const PACK = "cans?|tins?|jars?|packets?|sachets?|envelopes?|packages?|pkgs?|packs?|bags?|boxes?|bottles?|bunch(?:es)?|heads?|loaf|loaves|dozen|cartons?|containers?|tubs?|blocks?|pieces?|pcs";
+const QTY_RE = new RegExp(`^(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?\\s*(?:(${MEASURE})\\.?(?=\\s|$)|(${PACK})(?=\\s|$))?\\s*(?:of\\s+)?`, "i");
+const STOP_SECTION = /^(?:#+\s*)?\**\s*(instructions|directions|method|steps|preparation|how to make|to serve|serving suggestions?)\b/i;
+// Words that make up section headings ("Dairy & Eggs", "Produce"). A line made only of these is skipped,
+// except a lone real item like "Eggs" or "Bread".
+const HEADING_ITEMS = new Set(["eggs", "bread", "fish", "seafood", "meat", "fruit", "deli"]);
+const HEADING_WORDS = new Set(("produce fruit fruits vegetables veggies dairy eggs meat seafood fish deli bakery bread pantry " +
+  "canned goods frozen beverages drinks snacks condiments sauces spices spice baking household cleaning paper " +
+  "personal care health baby other misc miscellaneous ingredients shopping list grocery groceries optional garnish " +
+  "for the sauce dressing marinade topping toppings costco superstore").split(" "));
+function numVal(s){
+  if(!s) return null;
+  const f = {"½":.5,"¼":.25,"¾":.75,"⅓":.33,"⅔":.67,"⅛":.125,"⅜":.375,"⅝":.625,"⅞":.875};
+  let v = 0;
+  s.trim().split(/\s+/).forEach(p=>{
+    const m = p.match(new RegExp(`^(\\d*)([${FRAC}])$`));
+    if(m) v += (+m[1]||0) + f[m[2]];
+    else if(p.includes("/")){ const [a,b] = p.split("/"); v += (+a)/(+b||1); }
+    else v += parseFloat(p.replace(",", "."));
+  });
+  return isFinite(v) ? v : null;
+}
+function parseLine(raw){
+  let s = raw.replace(/\*\*|__|`/g, "").trim();
+  if(!s || s.startsWith("#") || /:\s*$/.test(s) || s.length > 90) return null;
+  s = s.replace(/^\s*(?:[-*•·▢□☐✓✔→>]|\[\s?[xX ]?\]|\d+[.)])\s+/, "").replace(/^\[\s?[xX ]?\]\s*/, "").trim();
+  let qty = null;
+  const tail = s.match(/\s*(?:[x×]\s*(\d+)|\((\d+)\))\s*$/i);
+  if(tail){ qty = +(tail[1]||tail[2]); s = s.slice(0, tail.index).trim(); }
+  const m = s.match(QTY_RE);
+  if(m && m[0].trim()){
+    const v = numVal(m[2] || m[1]);
+    if(!m[3] && v) qty = qty || Math.max(1, Math.ceil(v)); // a count or a package (2 cans) — not a measure (2 cups)
+    s = s.slice(m[0].length);
+  }
+  // Bracketed words are a fallback for matching: "Pasta (penne)" → Pasta - penne.
+  const alt = s.replace(/[()]/g, " ").split(/,|;|\s[-–—]\s/)[0].trim();
+  s = s.replace(/\([^)]*\)/g, " ").split(/,|;|\s[-–—]\s/)[0]
+       .replace(/\b(to taste|for serving|for garnish|divided|as needed|optional)\b/gi, " ")
+       .replace(/^(?:a|an|some)\s+/i, "").replace(/[.:!]+$/, "").replace(/\s+/g, " ").trim();
+  if(!s || s.split(" ").length > 7) return null;
+  const lw = s.toLowerCase(), words = lw.split(/\s*(?:&|and|\/|,)\s*|\s+/).filter(Boolean);
+  if(words.every(w=>HEADING_WORDS.has(w)) && !(words.length === 1 && HEADING_ITEMS.has(lw))) return null;
+  return {raw: raw.trim(), name: s.charAt(0).toUpperCase() + s.slice(1), alt, qty: qty && qty > 1 ? Math.min(qty, 99) : 1};
+}
+function parseText(text){
+  let lines = text.replace(/\r/g, "").split("\n").map(l=>l.trim());
+  const nonEmpty = lines.filter(Boolean);
+  // "eggs, milk and bread" on one line → three items
+  if(nonEmpty.length === 1 && /,/.test(nonEmpty[0])) lines = nonEmpty[0].split(/,|\s+and\s+/);
+  const out = [];
+  for(const l of lines){
+    if(STOP_SECTION.test(l)) break;
+    const p = parseLine(l);
+    if(p) out.push(p);
+  }
+  return out;
+}
+
+let importRows = [];
+let importTarget = null; // null = list, or {mealId}
+function openImport(opts = {}){
+  importTarget = opts.mealId ? {mealId: opts.mealId} : null;
+  const meal = importTarget && (remote.bundles||{})[importTarget.mealId];
+  $('importTitle').textContent = meal ? `Add items to ${meal.name}` : opts.newMeal ? "New meal" : "Add from a list or recipe";
+  $('importText').value = opts.text || "";
+  $('mealName').value = "";
+  $('mealNameRow').style.display = meal ? "none" : "";
+  $('importOverlay').classList.add('open');
+  document.body.style.overflow = "hidden";
+  updateImport();
+  if(!opts.text) setTimeout(()=>$('importText').focus(), 60);
+}
+function closeImport(){
+  $('importOverlay').classList.remove('open');
+  document.body.style.overflow = "";
+  importRows = [];
+}
+function updateImport(){
+  const items = allItems();
+  const prev = new Map(importRows.map(r=>[r.raw, r]));
+  importRows = parseText($('importText').value).map(p=>{
+    const old = prev.get(p.raw);
+    if(old && old.name === p.name) return old; // keep the user's choices while they edit the text
+    let cands = candidatesFor(tokens(p.name), items);
+    let def = pickDefault(cands);
+    if(!def && p.alt && p.alt !== p.name){
+      const c2 = candidatesFor(tokens(p.alt), items), d2 = pickDefault(c2);
+      if(d2){ cands = c2; def = d2; }
+    }
+    return {...p, include: true, cands, choice: def ? def.id : "new", cat: cands[0] && cands[0].s >= 0.6 ? cands[0].it.cat : "custom"};
+  });
+  const box = $('importPreview');
+  box.innerHTML = "";
+  importRows.forEach(r=>{
+    const row = document.createElement('div');
+    row.className = "imp-row" + (r.include ? "" : " off");
+    const opts = r.cands.map(c=>`<option value="${esc(c.it.id)}" ${r.choice===c.it.id?"selected":""}>${esc(c.it.name)}${STORE_LABEL[c.it.store]?` · ${STORE_LABEL[c.it.store]}`:""}</option>`).join("");
+    row.innerHTML = `
+      <input type="checkbox" ${r.include?"checked":""} aria-label="Include">
+      <div class="imp-main">
+        <select class="choice">${opts}<option value="new" ${r.choice==="new"?"selected":""}>＋ New item: ${esc(r.name)}</option></select>
+        ${r.choice==="new" ? `<div class="imp-new"><select class="cat">${CATS.map(([id,l])=>`<option value="${id}" ${id===r.cat?"selected":""}>${l}</option>`).join("")}</select></div>` : ""}
+        <div class="imp-raw">${r.qty>1?`<span class="qty" style="margin:0 6px 0 0">×${r.qty}</span>`:""}from “${esc(r.raw)}”</div>
+      </div>`;
+    row.querySelector('input').addEventListener('change', e=>{ r.include = e.target.checked; row.classList.toggle('off', !r.include); syncImportButtons(); });
+    row.querySelector('.choice').addEventListener('change', e=>{ r.choice = e.target.value; updateImport(); });
+    row.querySelector('.cat')?.addEventListener('change', e=>{ r.cat = e.target.value; });
+    box.appendChild(row);
+  });
+  if(!importRows.length && $('importText').value.trim()){
+    box.innerHTML = `<p class="hint">No items found yet — put each item on its own line.</p>`;
+  }
+  $('importStoreBar').style.display = importRows.some(r=>r.include && r.choice==="new") ? "flex" : "none";
+  syncImportButtons();
+}
+function syncImportButtons(){
+  const n = importRows.filter(r=>r.include).length;
+  const meal = importTarget && (remote.bundles||{})[importTarget.mealId];
+  $('addToListBtn').disabled = !n;
+  $('addToListBtn').textContent = meal ? `Add ${n} to ${meal.name}` : `Add ${n||""} to list`.replace("  ", " ");
+  $('saveMealBtn').disabled = !n || !$('mealName').value.trim();
+  $('importStoreBar').style.display = importRows.some(r=>r.include && r.choice==="new") ? "flex" : "none";
+}
+// Resolve the chosen rows to item ids, creating family items where needed.
+function resolveImport(){
+  const store = $('importStore').querySelector('.on').dataset.s;
+  const rows = importRows.filter(r=>r.include);
+  const newRows = rows.filter(r=>r.choice==="new");
+  const {ids: newIds, fields} = createItems(newRows.map(r=>({name:r.name, cat:r.cat, store})));
+  const qtyById = new Map();
+  rows.forEach(r=>{
+    const id = r.choice === "new" ? newIds[newRows.indexOf(r)] : r.choice;
+    qtyById.set(id, Math.max(qtyById.get(id)||1, r.qty||1));
+  });
+  return {list: [...qtyById].map(([id, qty])=>({id, qty})), fields};
+}
+function saveMeal(mealId, name, list, fields){
+  const existing = (remote.bundles||{})[mealId];
+  const merged = new Map((existing?.items||[]).map(x=>[x.id, x]));
+  list.forEach(x=>merged.set(x.id, x));
+  fields[`bundles.${mealId}`] = {name, items:[...merged.values()], created: existing?.created || Date.now()};
+}
+$('importText').addEventListener('input', ()=>{ clearTimeout(updateImport.t); updateImport.t = setTimeout(updateImport, 250); });
+$('mealName').addEventListener('input', syncImportButtons);
+$('importClose').addEventListener('click', closeImport);
+$('importOverlay').addEventListener('click', e=>{ if(e.target === $('importOverlay')) closeImport(); });
+$('importStore').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  $('importStore').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+});
+$('pasteBtn').addEventListener('click', async ()=>{
   try{
-    await updateDoc(docRef, partial);
-  }catch(e){
-    console.error("Write failed", e);
-    setSync('error', 'Sync error — check connection/config');
+    const t = await navigator.clipboard.readText();
+    if(t){ $('importText').value = t; updateImport(); }
+    else toast("Clipboard is empty");
+  }catch(e){ toast("Couldn't read the clipboard — long-press the box and Paste instead"); $('importText').focus(); }
+});
+$('addToListBtn').addEventListener('click', ()=>{
+  const {list, fields} = resolveImport();
+  if(importTarget){
+    const meal = remote.bundles[importTarget.mealId];
+    saveMeal(importTarget.mealId, meal.name, list, fields);
+    writeMany(fields);
+    toast(`✓ Added ${list.length} to ${meal.name}`);
+  } else {
+    let n = 0;
+    list.forEach(x=>{ if(!isNeeded(x.id)) n++; Object.assign(fields, need(x.id, x.qty)); });
+    writeMany(fields);
+    toast(`✓ ${n} item${n===1?"":"s"} added to To Buy` + (list.length - n ? ` (${list.length - n} already on it)` : ""));
   }
-}
+  closeImport();
+});
+$('saveMealBtn').addEventListener('click', ()=>{
+  const name = $('mealName').value.trim();
+  if(!name) return;
+  const {list, fields} = resolveImport();
+  const mealId = "m_" + Date.now().toString(36);
+  saveMeal(mealId, name, list, fields);
+  writeMany(fields);
+  toast(`✓ Saved “${name}” to Meals`);
+  closeImport();
+  selectTab("meals");
+});
 
-// Updates a single nested field (e.g. "checked.bananas") in place, rather than
-// rewriting the whole map from local state. This avoids a race condition where
-// two quick taps (or two devices syncing at once) could clobber each other's
-// changes if a write finishes before the previous one has synced back down.
-async function writeDeep(fieldPath, value){
-  if(NOT_CONFIGURED) return;
-  try{
-    await updateDoc(docRef, {[fieldPath]: value});
-  }catch(e){
-    console.error("Write failed", e);
-    setSync('error', 'Sync error — check connection/config');
+/* ======================================================================
+   MENU, THEME, TABS
+====================================================================== */
+const THEMES = ["auto", "light", "dark"];
+function applyTheme(){
+  const t = localStorage.getItem("ngl_theme") || "auto";
+  if(t === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  $('themeBtn').textContent = `🌓 Theme: ${t[0].toUpperCase()+t.slice(1)}`;
+  const dark = t === "dark" || (t === "auto" && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('themeColor').setAttribute('content', dark ? "#121512" : "#f7f5f0");
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+$('themeBtn').addEventListener('click', ()=>{
+  const t = localStorage.getItem("ngl_theme") || "auto";
+  localStorage.setItem("ngl_theme", THEMES[(THEMES.indexOf(t)+1) % THEMES.length]);
+  applyTheme();
+});
+
+const menu = $('menu');
+$('moreBtn').addEventListener('click', e=>{ e.stopPropagation(); menu.classList.toggle('open'); });
+document.addEventListener('click', e=>{ if(!e.target.closest('#menu') && !e.target.closest('#themeBtn')) menu.classList.remove('open'); });
+menu.addEventListener('click', e=>{ if(e.target.closest('button') && e.target.id !== 'themeBtn') menu.classList.remove('open'); });
+
+function selectTab(store){
+  activeStore = store;
+  document.querySelectorAll('#storeTabs button').forEach(b=>b.classList.toggle('active', b.dataset.store===store));
+  const subTabs = $('tobuyStoreTabs');
+  if(store === "tobuy") subTabs.style.display = "flex";
+  else {
+    subTabs.style.display = "none";
+    toBuyStoreFilter = "ALL";
+    document.querySelectorAll('#tobuyStoreTabs button').forEach(b=>b.classList.toggle('active', b.dataset.tobuystore==="ALL"));
   }
+  editingMeal = null;
+  render();
 }
+$('storeTabs').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b) selectTab(b.dataset.store); });
+$('tobuyStoreTabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  document.querySelectorAll('#tobuyStoreTabs button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); toBuyStoreFilter = btn.dataset.tobuystore; render();
+});
+$('searchInput').addEventListener('input', e=>{ searchTerm = e.target.value; render(); });
+$('searchInput').addEventListener('keydown', e=>{
+  if(e.key !== "Enter" || activeStore === "meals") return;
+  e.preventDefault(); addFromSearch();
+});
+$('searchClear').addEventListener('click', ()=>{ searchTerm = ""; $('searchInput').value = ""; render(); $('searchInput').focus(); });
+$('importBtn').addEventListener('click', ()=>openImport());
+$('newMealBtn').addEventListener('click', ()=>openImport({newMeal: true}));
+$('resetChecksBtn').addEventListener('click', ()=>{
+  if(confirm("Clear your whole To Buy list? (Nothing will be marked as needed anymore.)")) writeField({checked:{}, bought:{}, qty:{}});
+});
+$('clearCustomBtn').addEventListener('click', ()=>{
+  if(confirm("Remove every item you've added yourself, for good? (The built-in list and your meals' other items are unaffected.)")) writeField({custom:[]});
+});
+$('doneShoppingBtn').addEventListener('click', ()=>{
+  const ids = Object.keys(remote.bought||{}).filter(id=>remote.bought[id]);
+  if(!ids.length) return;
+  if(!confirm(`Done shopping? This takes the ${ids.length} item${ids.length===1?"":"s"} in your cart off the list.`)) return;
+  const fields = {};
+  ids.forEach(id=>{ fields[`checked.${id}`]=false; fields[`bought.${id}`]=deleteField(); fields[`qty.${id}`]=deleteField(); });
+  writeMany(fields);
+  toast("🎉 Nice — cart cleared");
+});
+$('expandAllBtn').addEventListener('click', ()=>{
+  const shouldCollapse = document.querySelectorAll('.cat.collapsed').length === 0;
+  const f = {};
+  CATS.forEach(([id])=>{ f[`collapsed.${id}`] = shouldCollapse; });
+  writeMany(f);
+});
 
+/* ======================================================================
+   SYNC STATUS, LOCK SCREEN, STARTUP
+====================================================================== */
 function setSync(state, text){
-  const dot = document.getElementById('syncDot');
-  const label = document.getElementById('syncText');
-  dot.className = 'dot' + (state ? ' '+state : '');
-  label.textContent = text;
+  $('syncDot').className = 'dot' + (state ? ' '+state : '');
+  $('syncText').textContent = text;
 }
 
 const IS_APP = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function showLock(msg){
   if(!msg && IS_APP) msg = "One-time setup: copy the family link from your messages and paste it here.";
-  document.getElementById('lockScreen').style.display = 'flex';
+  $('lockScreen').style.display = 'flex';
   document.querySelector('.wrap').style.display = 'none';
-  document.querySelector('footer').style.display = 'none';
-  if(msg) document.getElementById('lockMsg').textContent = msg;
-  setTimeout(()=>document.getElementById('lockInput').focus(), 50);
+  $('footer').style.display = 'none';
+  if(msg) $('lockMsg').textContent = msg;
+  setTimeout(()=>$('lockInput').focus(), 50);
 }
 function submitLock(){
-  const k = document.getElementById('lockInput').value.trim().replace(/^.*[#&]k=/, "");
+  const k = $('lockInput').value.trim().replace(/^.*[#&]k=/, "");
   if(!KEY_OK(k)){
-    document.getElementById('lockMsg').textContent = "That doesn't look like the family code. Paste the whole link or code.";
+    $('lockMsg').textContent = "That doesn't look like the family code. Paste the whole link or code.";
     return;
   }
   localStorage.setItem(KEY_STORE, k);
+  if(incomingText) sessionStorage.setItem("ngl_incoming", incomingText);
   location.reload();
 }
-document.getElementById('lockBtn').addEventListener('click', submitLock);
+$('lockBtn').addEventListener('click', submitLock);
 // Opening the family link in a tab that's already open only changes the hash.
 window.addEventListener('hashchange', ()=>{ if(/[#&]k=/.test(location.hash)) location.reload(); });
-document.getElementById('lockInput').addEventListener('keydown', e=>{ if(e.key==="Enter") submitLock(); });
+$('lockInput').addEventListener('keydown', e=>{ if(e.key==="Enter") submitLock(); });
 
 async function init(){
-  populateCatSelect();
+  applyTheme();
   render();
 
   if(NOT_CONFIGURED){
@@ -772,72 +1377,26 @@ async function init(){
   }
 
   // Live listener — fires instantly whenever either of you changes anything
+  let first = true;
   onSnapshot(docRef, {includeMetadataChanges: true}, (snap)=>{
     if(snap.exists()){
-      remote = {checked:{}, custom:[], collapsed:{}, qty:{}, notes:{}, bought:{}, ...snap.data()};
+      remote = {...EMPTY(), ...snap.data()};
       render();
+      if(importRows.length) syncImportButtons();
     }
     if(!snap.metadata.fromCache) setSync('live', 'Synced live');
     else setSync('', snap.exists() ? 'Offline — showing saved list, changes will sync' : 'Offline — waiting for connection…');
+    if(first){
+      first = false;
+      const pending = incomingText || sessionStorage.getItem("ngl_incoming");
+      sessionStorage.removeItem("ngl_incoming");
+      if(pending) openImport({text: pending});
+    }
   }, (err)=>{
     console.error(err);
     setSync('error', 'Connection lost — retrying...');
   });
 }
-
-document.getElementById('searchInput').addEventListener('input', (e)=>{ searchTerm = e.target.value; render(); });
-document.getElementById('storeTabs').addEventListener('click', (e)=>{
-  const btn = e.target.closest('button'); if(!btn) return;
-  document.querySelectorAll('#storeTabs button').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active'); activeStore = btn.dataset.store;
-  const subTabs = document.getElementById('tobuyStoreTabs');
-  if(activeStore === "tobuy"){
-    subTabs.style.display = "flex";
-  } else {
-    subTabs.style.display = "none";
-    toBuyStoreFilter = "ALL";
-    document.querySelectorAll('#tobuyStoreTabs button').forEach(b=>b.classList.remove('active'));
-    document.querySelector('#tobuyStoreTabs button[data-tobuystore="ALL"]').classList.add('active');
-  }
-  render();
-});
-document.getElementById('tobuyStoreTabs').addEventListener('click', (e)=>{
-  const btn = e.target.closest('button'); if(!btn) return;
-  document.querySelectorAll('#tobuyStoreTabs button').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active'); toBuyStoreFilter = btn.dataset.tobuystore; render();
-});
-document.getElementById('addBtn').addEventListener('click', ()=>{
-  const nameInput = document.getElementById('newItemName');
-  const catSelect = document.getElementById('newItemCat');
-  const name = nameInput.value.trim();
-  if(!name) return;
-  const id = slug(name) + "_" + Date.now().toString(36);
-  nameInput.value = "";
-  // New items are assumed needed right away, so they land straight in "To Buy".
-  writeField({ custom: arrayUnion({id, name, cat: catSelect.value}) });
-  writeDeep(`checked.${id}`, true);
-});
-document.getElementById('newItemName').addEventListener('keydown', (e)=>{ if(e.key==="Enter") document.getElementById('addBtn').click(); });
-document.getElementById('resetChecksBtn').addEventListener('click', ()=>{
-  if(confirm("Clear your whole To Buy list? (Nothing will be marked as needed anymore.)")) writeField({checked:{}, bought:{}, qty:{}});
-});
-document.getElementById('clearCustomBtn').addEventListener('click', ()=>{
-  if(confirm("Remove all items you've manually added? (Built-in list is unaffected)")) writeField({custom:[]});
-});
-document.getElementById('doneShoppingBtn').addEventListener('click', ()=>{
-  const ids = Object.keys(remote.bought||{}).filter(id=>remote.bought[id]);
-  if(!ids.length) return;
-  if(!confirm(`Done shopping? This takes the ${ids.length} item${ids.length===1?"":"s"} in your cart off the list.`)) return;
-  const fields = {};
-  ids.forEach(id=>{ fields[`checked.${id}`]=false; fields[`bought.${id}`]=deleteField(); fields[`qty.${id}`]=deleteField(); });
-  writeMany(fields);
-});
-document.getElementById('expandAllBtn').addEventListener('click', ()=>{
-  const shouldCollapse = document.querySelectorAll('.cat.collapsed').length === 0;
-  const collapsed = {};
-  CATS.forEach(([id])=>{ collapsed[id] = shouldCollapse; });
-  writeField({collapsed});
-});
 
 init();
 
