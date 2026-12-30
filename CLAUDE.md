@@ -1,31 +1,51 @@
-# Nahas Grocery List
+# Nahas Family Grocery List
 
-Shared, real-time grocery list for Peter and Jennifer. One `index.html`, no build step.
+Shared, real-time grocery list for Peter and Jennifer. Single-file web app, no build step.
 
-## Deploy
-- Live at https://groceries.varroadvisory.com
-- Cloudflare Worker `nahas-grocery-list` redeploys on every push to `main` (~30s). Subdomain is attached in the Worker's Domains tab.
-- Pushing to `main` = shipping to production. Work on a branch; merge to `main` only when ready.
-- Cloudflare's bot keeps opening an "Add Cloudflare Workers configuration" branch/PR. Ignore it.
+- Live: https://groceries.varroadvisory.com (also nahas-grocery-list.peter-nahas.workers.dev)
+- Repo: github.com/peternahas/nahas-grocery-list (branch `main`, file `index.html` at root)
+- Hosting: Cloudflare Worker `nahas-grocery-list`, auto-deploys on every push to `main` (about 30 seconds). Custom domain attached via the Worker's Domains tab (zone varroadvisory.com).
+- Backend: Firebase project `nahas-grocery-list`, Firestore, one shared document `grocery/shared`. Firebase JS SDK 10.12.2 loaded from the gstatic CDN as ES modules.
 
-## Sync
-- Firebase project `nahas-grocery-list`; all state lives in one Firestore doc: `grocery/shared` (`checked`, `custom`, `collapsed`, `updatedAt`).
-- That doc holds the family's real current list. Test with throwaway items and clean them up.
-- Firestore rules are currently fully open on that doc.
+## Workflow
+1. `git clone https://github.com/peternahas/nahas-grocery-list.git` (or work in this folder and `git init` + add the remote).
+2. Edit `index.html`.
+3. `git push origin main`. Cloudflare builds and deploys. Verify on the live URL.
 
-## Data model
-- Catalog (`DATA` array in `index.html`): 224 items as `[name, category, store]`, store `G`=Costco, `S`=Superstore, `B`=Both. Lives in code, not Firebase.
-- Item IDs derive from the name, so renaming an item resets its checked state.
-- Checked = "we need it": stays in the main list with a green highlight and also appears in To Buy. Unchecking removes it from To Buy only.
-- Custom items the user adds go straight to To Buy.
+Cloudflare's bot keeps opening an "Add Cloudflare Workers configuration" branch (`cloudflare/workers-autoconfig`) and one open PR. It is not needed; safe to ignore or close.
 
-## Rules when editing
-- Always write with scoped updates, one field at a time (`writeDeep("checked.<id>", value)`). Never rebuild and write the whole `checked` map — that caused a race where quick taps overwrote each other.
-- Keep the mobile layout working: fixed add-item row, compact To Buy headers, store sub-filter in To Buy.
+## Data model (Firestore `grocery/shared`)
+- `checked`: `{ [itemId]: true|false }` — true means "needed / on the To Buy list"
+- `custom`: `[{ id, name, cat }]` — items added by the family via the Add box
+- `collapsed`: `{ [categoryId]: bool }` — category collapse state, synced across devices
 
-## Backlog
-- Lock down Firestore rules
-- PWA: installable on phone, offline support
-- Move the catalog into its own file
-- Quantities and notes; a "bought" state for in-store use
-- Sort To Buy by store aisle
+Item id = `slug(name)` (lowercase, non-alphanumerics to `_`). Custom item ids are `slug(name)_<timestamp base36>`.
+
+IMPORTANT: renaming a catalog item changes its id and orphans its checked state. Harmless, but the item will show unchecked.
+
+## Catalog
+`DATA` array in `index.html`: `[name, categoryId, store]`, store is `G` (Costco), `S` (Superstore), `B` (Both). Currently 224 items across the categories in `CATS`. The catalog is code, not stored in Firestore.
+
+## Behavior (current, intentional)
+- Checkbox = "we need this". Checked items stay visible in All / Costco / Superstore tabs (light green highlight) AND appear in the To Buy tab. Unchecking removes from To Buy, item stays in the main list.
+- To Buy tab: sub-filter (All stores / Costco only / Superstore only; Both items show in either), compact always-expanded category headers for use in-store.
+- Newly added custom items default to checked (land in To Buy immediately).
+- Store tab labeled "Costco" internally uses code `G`.
+- Mobile: add-row wraps (name on its own line, category + Add below).
+
+## Gotchas
+- ALWAYS write with scoped updates (`writeDeep("checked.<id>", value)`, `arrayUnion`/`arrayRemove` for `custom`). Never rebuild the whole `checked` map from local state — quick taps or two devices at once will overwrite each other (this bug happened and was fixed).
+- The Firestore doc holds the family's REAL current list. Do not wipe or bulk-reset it while testing. Use throwaway items and undo them.
+- "Clear list" and "Remove added items" buttons use `confirm()`, which blocks browser automation.
+- Firestore rules are fully open on `grocery/{doc}` (`allow read, write: if true`). Fine for a private-URL family tool, but worth tightening (see ideas).
+
+## Improvement ideas
+- Lock down Firestore (anonymous auth or a shared passcode) instead of open rules.
+- PWA: manifest + service worker so it installs on phone home screens and works offline.
+- Move the catalog to its own `catalog.js` / JSON so editing items does not touch app logic.
+- Quantities / notes per item, and a "bought" state so shopping in-store does not remove items from To Buy until done.
+- Aisle ordering per store; sort To Buy by store layout.
+- Swipe or tap-row-to-check for bigger mobile tap targets.
+
+## Owner preferences
+Peter wants concise, practical changes, mobile-first, warm-but-direct tone in any UI copy. Peter and Jennifer both use it live on phones. Canadian spelling.
