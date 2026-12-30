@@ -96,9 +96,28 @@
     padding:12px 14px; font-size:.82rem; margin-bottom:12px; line-height:1.4;
   }
   .setup-banner code{background:#fff; padding:1px 5px; border-radius:5px;}
+  .lock-screen{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .lock-card{background:#fff; border-radius:16px; padding:28px 22px; max-width:360px; width:100%;
+    text-align:center; box-shadow:0 4px 20px rgba(0,0,0,.08);}
+  .lock-icon{font-size:2.2rem; margin-bottom:6px;}
+  .lock-card h2{font-size:1.15rem; margin:0 0 8px;}
+  .lock-card p{font-size:.9rem; color:#666; margin:0 0 16px; line-height:1.4;}
+  .lock-card input{width:100%; box-sizing:border-box; padding:12px; font-size:16px;
+    border:1px solid #ddd; border-radius:10px; margin-bottom:10px;}
+  .lock-card button{width:100%; padding:12px; font-size:1rem; border:0; border-radius:10px;
+    background:#2f6b45; color:#fff; font-weight:600; cursor:pointer;}
 </style>
 </head>
 <body>
+<div class="lock-screen" id="lockScreen" style="display:none;">
+  <div class="lock-card">
+    <div class="lock-icon">🔒</div>
+    <h2>Nahas Family Grocery List</h2>
+    <p id="lockMsg">This list is private. Open the family link Peter sent you, or paste it here.</p>
+    <input id="lockInput" type="text" placeholder="Paste family link or code" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="lockBtn">Unlock</button>
+  </div>
+</div>
 <div class="wrap">
 
   <!-- This banner only shows if firebaseConfig below hasn't been filled in yet. -->
@@ -165,11 +184,32 @@ const firebaseConfig = {
 const NOT_CONFIGURED = firebaseConfig.apiKey.startsWith("PASTE_");
 if (NOT_CONFIGURED) document.getElementById('setupBanner').style.display = 'block';
 
+/* ---------------------------------------------------------------------
+   FAMILY KEY — the list lives at grocery/<key>, and the Firestore rules
+   only allow that exact document. The key is never in this file: each
+   phone gets it once from the family link (…/#k=<key>) or by typing it,
+   and remembers it in localStorage.
+--------------------------------------------------------------------- */
+const KEY_STORE = "ngl_family_key";
+const KEY_OK = k => /^[A-Za-z0-9_-]{20,}$/.test(k || "");
+
+function readKey(){
+  const m = location.hash.match(/[#&]k=([^&]+)/);
+  if(m){
+    const k = decodeURIComponent(m[1]).trim();
+    if(KEY_OK(k)) localStorage.setItem(KEY_STORE, k);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  const saved = localStorage.getItem(KEY_STORE);
+  return KEY_OK(saved) ? saved : null;
+}
+
 let db, docRef;
+const familyKey = readKey();
 if (!NOT_CONFIGURED) {
   const app = initializeApp(firebaseConfig);
   db = getFirestore(app);
-  docRef = doc(db, "grocery", "shared");
+  if (familyKey) docRef = doc(db, "grocery", familyKey);
 }
 
 /* ---------------------------------------------------------------------
@@ -558,6 +598,27 @@ function setSync(state, text){
   label.textContent = text;
 }
 
+function showLock(msg){
+  document.getElementById('lockScreen').style.display = 'flex';
+  document.querySelector('.wrap').style.display = 'none';
+  document.querySelector('footer').style.display = 'none';
+  if(msg) document.getElementById('lockMsg').textContent = msg;
+  setTimeout(()=>document.getElementById('lockInput').focus(), 50);
+}
+function submitLock(){
+  const k = document.getElementById('lockInput').value.trim().replace(/^.*[#&]k=/, "");
+  if(!KEY_OK(k)){
+    document.getElementById('lockMsg').textContent = "That doesn't look like the family code. Paste the whole link or code.";
+    return;
+  }
+  localStorage.setItem(KEY_STORE, k);
+  location.reload();
+}
+document.getElementById('lockBtn').addEventListener('click', submitLock);
+// Opening the family link in a tab that's already open only changes the hash.
+window.addEventListener('hashchange', ()=>{ if(/[#&]k=/.test(location.hash)) location.reload(); });
+document.getElementById('lockInput').addEventListener('keydown', e=>{ if(e.key==="Enter") submitLock(); });
+
 async function init(){
   populateCatSelect();
   render();
@@ -567,10 +628,34 @@ async function init(){
     return;
   }
 
-  // Ensure the shared document exists
-  const snap = await getDoc(docRef);
+  if(!docRef){ showLock(); return; }
+
+  // Ensure the family document exists. The first time, carry over the list
+  // from the old open document (grocery/shared) so nothing is lost.
+  let snap;
+  try{
+    snap = await getDoc(docRef);
+  }catch(e){
+    console.error(e);
+    if(e.code === "permission-denied"){
+      localStorage.removeItem(KEY_STORE);
+      showLock("That code didn't work. Check the family link and try again.");
+    } else {
+      setSync('error', 'Connection problem — retrying...');
+      setTimeout(init, 4000);
+    }
+    return;
+  }
   if(!snap.exists()){
-    await setDoc(docRef, {checked:{}, custom:[], collapsed:{}, updatedAt: serverTimestamp()});
+    let start = {checked:{}, custom:[], collapsed:{}};
+    try{
+      const old = await getDoc(doc(db, "grocery", "shared"));
+      if(old.exists()){
+        const d = old.data();
+        start = {checked: d.checked || {}, custom: d.custom || [], collapsed: d.collapsed || {}};
+      }
+    }catch(e){ /* old document already locked — start fresh */ }
+    await setDoc(docRef, {...start, updatedAt: serverTimestamp()});
   }
 
   // Live listener — fires instantly whenever either of you changes anything

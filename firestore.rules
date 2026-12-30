@@ -1,0 +1,12 @@
+rules_version = '2';
+// Paste into Firebase console > Firestore Database > Rules, replacing
+// FAMILY_KEY_GOES_HERE with the real family key. Never commit the real key.
+// Only the one family document can be read or written; everything else,
+// including listing the collection and the old grocery/shared doc, is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /grocery/{docId} {
+      allow get, create, update: if docId == "FAMILY_KEY_GOES_HERE";
+    }
+  }
+}

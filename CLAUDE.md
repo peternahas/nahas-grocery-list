@@ -5,7 +5,7 @@ Shared, real-time grocery list for Peter and Jennifer. Single-file web app, no b
 - Live: https://groceries.varroadvisory.com (also nahas-grocery-list.peter-nahas.workers.dev)
 - Repo: github.com/peternahas/nahas-grocery-list (branch `main`, file `index.html` at root)
 - Hosting: Cloudflare Worker `nahas-grocery-list`, auto-deploys on every push to `main` (about 30 seconds). Custom domain attached via the Worker's Domains tab (zone varroadvisory.com).
-- Backend: Firebase project `nahas-grocery-list`, Firestore, one shared document `grocery/shared`. Firebase JS SDK 10.12.2 loaded from the gstatic CDN as ES modules.
+- Backend: Firebase project `nahas-grocery-list`, Firestore, one family document `grocery/<family key>` (see Access). Firebase JS SDK 10.12.2 loaded from the gstatic CDN as ES modules.
 
 ## Workflow
 1. `git clone https://github.com/peternahas/nahas-grocery-list.git` (or work in this folder and `git init` + add the remote).
@@ -14,7 +14,14 @@ Shared, real-time grocery list for Peter and Jennifer. Single-file web app, no b
 
 Cloudflare's bot keeps opening an "Add Cloudflare Workers configuration" branch (`cloudflare/workers-autoconfig`) and one open PR. It is not needed; safe to ignore or close.
 
-## Data model (Firestore `grocery/shared`)
+## Access
+- The list lives at `grocery/<family key>`. The key is a long random string, never committed. Each phone gets it once from the family link `https://groceries.varroadvisory.com/#k=<key>` (or pastes it on the lock screen) and keeps it in localStorage (`ngl_family_key`). The hash is stripped from the URL after reading.
+- `firestore.rules` is the template: only the family document can be read or written; listing, deleting and all other documents are denied. The real key goes in the console only.
+- First load with a new key copies `checked`/`custom`/`collapsed` from the legacy `grocery/shared` doc if it's still readable, so the switch keeps the current list.
+- Permission denied on load clears the saved key and shows the lock screen.
+- To rotate the key: new key in the rules, send a new link. Old phones will hit the lock screen. (Copy the old doc's data over first if needed.)
+
+## Data model (Firestore `grocery/<family key>`)
 - `checked`: `{ [itemId]: true|false }` — true means "needed / on the To Buy list"
 - `custom`: `[{ id, name, cat }]` — items added by the family via the Add box
 - `collapsed`: `{ [categoryId]: bool }` — category collapse state, synced across devices
@@ -37,10 +44,9 @@ IMPORTANT: renaming a catalog item changes its id and orphans its checked state.
 - ALWAYS write with scoped updates (`writeDeep("checked.<id>", value)`, `arrayUnion`/`arrayRemove` for `custom`). Never rebuild the whole `checked` map from local state — quick taps or two devices at once will overwrite each other (this bug happened and was fixed).
 - The Firestore doc holds the family's REAL current list. Do not wipe or bulk-reset it while testing. Use throwaway items and undo them.
 - "Clear list" and "Remove added items" buttons use `confirm()`, which blocks browser automation.
-- Firestore rules are fully open on `grocery/{doc}` (`allow read, write: if true`). Fine for a private-URL family tool, but worth tightening (see ideas).
+- Never put the family key in the repo, commit messages or code. Testing needs a throwaway key and a fake/stubbed Firestore, or the real key from Peter.
 
 ## Improvement ideas
-- Lock down Firestore (anonymous auth or a shared passcode) instead of open rules.
 - PWA: manifest + service worker so it installs on phone home screens and works offline.
 - Move the catalog to its own `catalog.js` / JSON so editing items does not touch app logic.
 - Quantities / notes per item, and a "bought" state so shopping in-store does not remove items from To Buy until done.
