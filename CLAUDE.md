@@ -16,7 +16,8 @@ Cloudflare's bot keeps opening an "Add Cloudflare Workers configuration" branch 
 
 ## Access
 - The list lives at `grocery/<family key>`. The key is a long random string, never committed. Each phone gets it once from the family link `https://groceries.varroadvisory.com/#k=<key>` (or pastes it on the lock screen) and keeps it in localStorage (`ngl_family_key`). The hash is stripped from the URL after reading.
-- `firestore.rules` is the template: only the family document can be read or written; listing, deleting and all other documents are denied. The real key goes in the console only.
+- Family PASSPHRASE (also never committed): new phones type it on the lock screen (any case/spacing; normalised to lowercase-hyphenated, 2–8 words) or open `/#p=<passphrase>`. The app reads the pointer doc `grocery/<passphrase>` = `{key: <family key>}` and saves the key. The pointer is create-once/read-only in the rules. To change the passphrase: add the new one to the rules, create its pointer doc, remove the old rule line. The `#k=<key>` link still works.
+- `firestore.rules` is the template: only the family document can be read or written; listing, deleting and all other documents are denied. The real key and passphrase go in the console only.
 - First load with a new key copies `checked`/`custom`/`collapsed` from the legacy `grocery/shared` doc if it's still readable, so the switch keeps the current list.
 - Permission denied on load clears the saved key and shows the lock screen.
 - To rotate the key: new key in the rules, send a new link. Old phones will hit the lock screen. (Copy the old doc's data over first if needed.)

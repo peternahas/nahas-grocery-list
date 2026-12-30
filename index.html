@@ -231,8 +231,8 @@
   <div class="lock-card">
     <div class="lock-icon">🔒</div>
     <h2>Nahas Family Grocery List</h2>
-    <p id="lockMsg">This list is private. Open the family link Peter sent you, or paste it here.</p>
-    <input id="lockInput" type="text" placeholder="Paste family link or code" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p id="lockMsg">This list is private. Enter the family passphrase.</p>
+    <input id="lockInput" type="text" placeholder="Family passphrase" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
     <button id="lockBtn">Unlock</button>
   </div>
 </div>
@@ -342,17 +342,24 @@ if (NOT_CONFIGURED) document.getElementById('setupBanner').style.display = 'bloc
 /* ---------------------------------------------------------------------
    FAMILY KEY — the list lives at grocery/<key>, and the Firestore rules
    only allow that exact document. The key is never in this file: each
-   phone gets it once from the family link (…/#k=<key>) or by typing it,
-   and remembers it in localStorage.
+   phone gets it once and remembers it in localStorage, either from the
+   family link (…/#k=<key>) or from the family PASSPHRASE: two or more words
+   that unlock a pointer doc grocery/<passphrase> = {key: <key>}, which
+   the rules make read-only. Neither the key nor the passphrase is ever
+   in this file.
 --------------------------------------------------------------------- */
 const KEY_STORE = "ngl_family_key";
-const KEY_OK = k => /^[A-Za-z0-9_-]{20,}$/.test(k || "");
+const IS_PASS = s => /^[a-z]+(?:-[a-z]+){1,7}$/.test(s || "");
+const KEY_OK = k => /^[A-Za-z0-9_-]{20,}$/.test(k || "") && !IS_PASS(k);
+// "Two Words" → "two-words" (any case, spaces or punctuation between words)
+const normPass = s => (s || "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-+|-+$/g, "");
 
 function readKey(){
-  const m = location.hash.match(/[#&]k=([^&]+)/);
+  const m = location.hash.match(/[#&][kp]=([^&]+)/);
   if(m){
     const k = decodeURIComponent(m[1]).trim();
     if(KEY_OK(k)) localStorage.setItem(KEY_STORE, k);
+    else if(IS_PASS(normPass(k))) sessionStorage.setItem("ngl_pass", normPass(k));
     history.replaceState(null, "", location.pathname + location.search);
   }
   const saved = localStorage.getItem(KEY_STORE);
@@ -1317,26 +1324,46 @@ function setSync(state, text){
 
 const IS_APP = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function showLock(msg){
-  if(!msg && IS_APP) msg = "One-time setup: copy the family link from your messages and paste it here.";
+  if(!msg && IS_APP) msg = "One-time setup: enter the family passphrase.";
   $('lockScreen').style.display = 'flex';
   document.querySelector('.wrap').style.display = 'none';
   $('footer').style.display = 'none';
   if(msg) $('lockMsg').textContent = msg;
   setTimeout(()=>$('lockInput').focus(), 50);
 }
-function submitLock(){
-  const k = $('lockInput').value.trim().replace(/^.*[#&]k=/, "");
-  if(!KEY_OK(k)){
-    $('lockMsg').textContent = "That doesn't look like the family code. Paste the whole link or code.";
-    return;
-  }
-  localStorage.setItem(KEY_STORE, k);
+function unlockWith(key){
+  localStorage.setItem(KEY_STORE, key);
   if(incomingText) sessionStorage.setItem("ngl_incoming", incomingText);
   location.reload();
 }
+// Looks up the family key from the passphrase's pointer document.
+async function resolvePass(pass){
+  const btn = $('lockBtn');
+  btn.disabled = true; btn.textContent = "Checking…";
+  try{
+    const snap = await getDoc(doc(db, "grocery", pass));
+    const key = snap.exists() ? snap.data().key : null;
+    if(KEY_OK(key)) return unlockWith(key);
+    $('lockMsg').textContent = "That passphrase didn't work. Check the spelling and try again.";
+  }catch(e){
+    console.error(e);
+    $('lockMsg').textContent = e.code === "permission-denied"
+      ? "That passphrase didn't work. Check the spelling and try again."
+      : "Couldn't check the passphrase. You need a connection the first time.";
+  }
+  btn.disabled = false; btn.textContent = "Unlock";
+}
+function submitLock(){
+  const raw = $('lockInput').value.trim();
+  const k = raw.replace(/^.*[#&][kp]=/, "");
+  if(KEY_OK(k)) return unlockWith(k);
+  const pass = normPass(k);
+  if(IS_PASS(pass) && db) return resolvePass(pass);
+  $('lockMsg').textContent = "That doesn't look like the family passphrase.";
+}
 $('lockBtn').addEventListener('click', submitLock);
 // Opening the family link in a tab that's already open only changes the hash.
-window.addEventListener('hashchange', ()=>{ if(/[#&]k=/.test(location.hash)) location.reload(); });
+window.addEventListener('hashchange', ()=>{ if(/[#&][kp]=/.test(location.hash)) location.reload(); });
 $('lockInput').addEventListener('keydown', e=>{ if(e.key==="Enter") submitLock(); });
 
 async function init(){
@@ -1348,7 +1375,13 @@ async function init(){
     return;
   }
 
-  if(!docRef){ showLock(); return; }
+  if(!docRef){
+    showLock();
+    const pending = sessionStorage.getItem("ngl_pass");
+    sessionStorage.removeItem("ngl_pass");
+    if(pending){ $('lockInput').value = pending.replace(/-/g, " "); resolvePass(pending); }
+    return;
+  }
 
   // Ensure the family document exists. The first time, carry over the list
   // from the old open document (grocery/shared) so nothing is lost.
@@ -1359,7 +1392,7 @@ async function init(){
     console.error(e);
     if(e.code === "permission-denied"){
       localStorage.removeItem(KEY_STORE);
-      showLock("That code didn't work. Check the family link and try again.");
+      showLock("This phone's saved code no longer works. Enter the family passphrase.");
       return;
     }
     // Offline (or a blip): carry on with the copy saved on this phone.

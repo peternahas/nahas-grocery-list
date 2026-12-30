@@ -1,12 +1,16 @@
 rules_version = '2';
-// Paste into Firebase console > Firestore Database > Rules, replacing
-// FAMILY_KEY_GOES_HERE with the real family key. Never commit the real key.
-// Only the one family document can be read or written; everything else,
-// including listing the collection and the old grocery/shared doc, is denied.
+// Paste into Firebase console > Firestore Database > Rules, replacing the two
+// placeholders. Never commit the real values.
+//   FAMILY_KEY_GOES_HERE   the long random key; the list lives at grocery/<key>
+//   PASSPHRASE_GOES_HERE   the passphrase, lowercase, words joined by hyphens
+// The passphrase doc only holds {key: <family key>} so a phone can look the key
+// up. It can be created once and read, never changed or deleted.
+// Everything else, including listing the collection, is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /grocery/{docId} {
       allow get, create, update: if docId == "FAMILY_KEY_GOES_HERE";
+      allow get, create: if docId == "PASSPHRASE_GOES_HERE";
     }
   }
 }
